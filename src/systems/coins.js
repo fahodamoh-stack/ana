@@ -37,6 +37,18 @@ class Coins {
     this.set(guildId, userId, this.balance(guildId, userId) - n);
     return true;
   }
+
+  transfer(guildId, fromId, toId, amount) {
+    const n = Math.max(0, Math.floor(Number(amount) || 0));
+    if (!n) return { ok: false, reason: 'invalid_amount' };
+    if (String(fromId) === String(toId)) return { ok: false, reason: 'self_transfer' };
+    const fromBal = this.balance(guildId, fromId);
+    if (fromBal < n) return { ok: false, reason: 'insufficient', balance: fromBal };
+    this.set(guildId, fromId, fromBal - n);
+    const toBal = this.balance(guildId, toId);
+    this.set(guildId, toId, toBal + n);
+    return { ok: true, amount: n, fromBalance: fromBal - n, toBalance: toBal + n };
+  }
 }
 
 module.exports = { Coins };

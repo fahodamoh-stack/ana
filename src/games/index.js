@@ -19,7 +19,7 @@ function sid() { return `${Date.now().toString(36)}${Math.random().toString(36).
 function dayKey(ts = Date.now()) { return new Date(ts).toISOString().slice(0, 10); }
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 function shuffle(arr) { const a = arr.slice(); for (let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; }
-function norm(s){ return String(s||'').trim().toLowerCase().replace(/[\u0622\u0623\u0625]/g,'\u0627').replace(/\u0629/g,'\u0647').replace(/\u0649/g,'\u064A').replace(/[\u0624\u0626]/g,'\u0621').replace(/[\u064B-\u065F]/g,'').replace(/[\u0660-\u0669]/g,(d)=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))); }
+function norm(s){ const str=String(s??'').trim().toLowerCase().replace(/[\u0622\u0623\u0625\u0671]/g,'\u0627').replace(/\u0629/g,'\u0647').replace(/\u0649/g,'\u064A').replace(/[\u0624\u0626]/g,'\u0621').replace(/[\u064B-\u065F\u0670]/g,'').replace(/\s+/g,' '); return str.replace(/[\u0660-\u0669\u06F0-\u06F9]/g,(d)=>{const ar='??????????'; const fa='??????????'; const ai=ar.indexOf(d); if(ai>-1) return String(ai); const fi=fa.indexOf(d); if(fi>-1) return String(fi); return d;}); }
 
 function mkId(game, sessionId, action, extra = '') {
   return ['g', game, sessionId, action, extra].filter((x) => x !== undefined && x !== null).join(':');
@@ -653,9 +653,9 @@ module.exports = class Games {
 
   hideRender(session){
     const s=session.state;
-    const alive=(s.alive||[]).map(userLabel).join(', ') || '—';
+    const alive=(s.alive||[]).map(userLabel).join(', ') || '?';
     const picksCount = Object.keys(s.picks||{}).length;
-    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('🔢 اخفاء الارقام').setDescription(`الجولة: **${s.round}**\nالباقون: ${alive}\nاختاروا رقم سري (1-5). بعد اختيار الجميع المضيف يضغط Reveal.\nالاختيارات: **${picksCount}/${(s.alive||[]).length}**`);
+    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('?? ????? ???????').setDescription(`??????: **${s.round}**\n???????: ${alive}\n??????? ??? ??? (1-5). ??? ?????? ?????? ?????? ???? Reveal.\n??????????: **${picksCount}/${(s.alive||[]).length}**`);
     const row=new ActionRowBuilder();
     for(let n=1;n<=5;n++) row.addComponents(new ButtonBuilder().setCustomId(mkId('hide',session.sessionId,'pick',String(n))).setLabel(String(n)).setStyle(ButtonStyle.Secondary).setDisabled(session.status!=='active'));
     const row2=new ActionRowBuilder().addComponents(
@@ -666,14 +666,14 @@ module.exports = class Games {
   }
   async handleHide(interaction, session, extra){
     const action = String(interaction.customId.split(':')[3]);
-    const s=session.state;
+    const st=session.state;
     if(action==='cancel') return this.cancel(interaction, session);
     if(action==='pick'){
-      if(!s.alive.includes(interaction.user.id)) return interaction.reply({content:'أنت خارج اللعبة.', flags:EPH});
-      s.picks[interaction.user.id]=Number(extra[0]);
+      if(!st.alive.includes(interaction.user.id)) return interaction.reply({content:'??? ???? ??????.', flags:EPH});
+      st.picks[interaction.user.id]=Number(extra[0]);
       this.engine.put(session);
-      await interaction.reply({content:`تم اختيار رقمك سراً: **${extra[0]}**`, flags:EPH}).catch(()=>{});
-      if (Object.keys(s.picks).length >= s.alive.length) {
+      await interaction.reply({content:`?? ?????? ???? ????: **${extra[0]}**`, flags:EPH}).catch(()=>{});
+      if (Object.keys(st.picks).length >= st.alive.length) {
         await this._resolveHide(session);
       } else {
         await this.editSessionMessage(session, this.hideRender(session)).catch(()=>{});
@@ -681,72 +681,71 @@ module.exports = class Games {
       return;
     }
     if(action==='reveal'){
-      if(interaction.user.id!==session.ownerId) return interaction.reply({content:'فقط المضيف.', flags:EPH});
+      if(interaction.user.id!==session.ownerId) return interaction.reply({content:'??? ?????? ????? ?????.', flags:EPH});
       await interaction.deferUpdate().catch(()=>{});
       await this._resolveHide(session);
       return;
     }
   }
   async _resolveHide(session){
-    const s=session.state;
+    const sst=session.state;
     const danger = 1 + Math.floor(Math.random()*5);
     const eliminated=[];
-    for(const uid of [...s.alive]){
-      if (Number(s.picks[uid]) === danger) { eliminated.push(uid); s.alive = s.alive.filter(x=>x!==uid); }
+    for(const uid of [...sst.alive]){
+      if (Number(sst.picks[uid]) === danger) { eliminated.push(uid); sst.alive = sst.alive.filter(x=>x!==uid); }
     }
-    s.picks={}; s.round += 1; s.danger=danger;
-    if (s.alive.length <= 1){
+    sst.picks={}; sst.round += 1; sst.danger=danger;
+    if (sst.alive.length <= 1){
       session.status='ended';
-      const winnerId = s.alive[0] || null;
+      const winnerId = sst.alive[0] || null;
       for(const p of session.players) this.engine.markPlayed(session,p,p===winnerId?'win':'loss');
       if (winnerId) await this.engine.rewardOnce(session,winnerId,GAMES.hide.rewards.win,'hide-win');
       this.engine.delete(session);
-      const text = `الرقم الخطر كان **${danger}**.\nخرج: ${eliminated.map(userLabel).join(', ')||'لا أحد'}\n\n🏆 الفائز: ${winnerId?userLabel(winnerId):'لا يوجد'}`;
+      const text = `????? ????? ??? **${danger}**.\n???: ${eliminated.map(userLabel).join(', ')||'?? ???'}\n\n?? ??????: ${winnerId?userLabel(winnerId):'?? ????'}`;
       await this.editSessionMessage(session, endPayload(session,text)).catch(()=>{});
       return;
     }
     this.engine.put(session);
-    const text = `الرقم الخطر كان **${danger}**.\nخرج: ${eliminated.map(userLabel).join(', ')||'لا أحد'}\nالباقون: ${s.alive.map(userLabel).join(', ')}`;
+    const text = `????? ????? ??? **${danger}**.\n???: ${eliminated.map(userLabel).join(', ')||'?? ???'}\n???????: ${sst.alive.map(userLabel).join(', ')}`;
     await this.editSessionMessage(session, { ...this.hideRender(session), content:text, allowedMentions:{parse:[]} }).catch(()=>{});
   }
 
   chairsRender(session){
-    const s=session.state;
-    const alive=(s.alive||[]).map(userLabel).join(', ')||'—';
-    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('🪑 الكراسي الموسيقية').setDescription(`الجولة: **${s.round}**\nالباقون: ${alive}\nالكراسي المتاحة: **${Math.max(0,s.seats - (s.taken||[]).length)}**\nاضغط Sit بسرعة!`);
+    const st=session.state;
+    const alive=(st.alive||[]).map(userLabel).join(', ')||'?';
+    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('?? ??????? ?????????').setDescription(`??????: **${st.round}**\n???????: ${alive}\n??????? ???????: **${Math.max(0,st.seats - (st.taken||[]).length)}**\n???? Sit ?????!`);
     const row=new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(mkId('chairs',session.sessionId,'sit','x')).setLabel('Sit 🪑').setStyle(ButtonStyle.Success).setDisabled(session.status!=='active'),
+      new ButtonBuilder().setCustomId(mkId('chairs',session.sessionId,'sit','x')).setLabel('Sit ??').setStyle(ButtonStyle.Success).setDisabled(session.status!=='active'),
       new ButtonBuilder().setCustomId(mkId('chairs',session.sessionId,'cancel','x')).setLabel('Cancel').setStyle(ButtonStyle.Secondary)
     );
     return {embeds:[embed],components:[row]};
   }
   async handleChairs(interaction, session, extra){
     const action = String(interaction.customId.split(':')[3]);
-    const s=session.state;
+    const st=session.state;
     if(action==='cancel') return this.cancel(interaction, session);
     if(action!=='sit') return;
-    if(!s.alive.includes(interaction.user.id)) return interaction.reply({content:'أنت خارج اللعبة.', flags:EPH});
-    if(s.taken.includes(interaction.user.id)) return interaction.reply({content:'أنت جالس بالفعل.', flags:EPH});
-    if(s.taken.length >= s.seats) return interaction.reply({content:'لا يوجد كراسي متبقية!', flags:EPH});
-    s.taken.push(interaction.user.id);
+    if(!st.alive.includes(interaction.user.id)) return interaction.reply({content:'??? ???? ??????.', flags:EPH});
+    if(st.taken.includes(interaction.user.id)) return interaction.reply({content:'??? ???? ??????.', flags:EPH});
+    if(st.taken.length >= st.seats) return interaction.reply({content:'?? ???? ????? ??????!', flags:EPH});
+    st.taken.push(interaction.user.id);
     this.engine.put(session);
-    if (s.taken.length >= s.seats) {
-      // eliminate those not seated
-      const losers = s.alive.filter(id=>!s.taken.includes(id));
-      s.alive = s.alive.filter(id=>s.taken.includes(id));
-      s.taken = [];
-      s.round += 1;
-      s.seats = Math.max(1, s.alive.length - 1);
-      if (s.alive.length <= 1) {
+    if (st.taken.length >= st.seats) {
+      const losers = st.alive.filter(id=>!st.taken.includes(id));
+      st.alive = st.alive.filter(id=>st.taken.includes(id));
+      st.taken = [];
+      st.round += 1;
+      st.seats = Math.max(1, st.alive.length - 1);
+      if (st.alive.length <= 1) {
         session.status='ended';
-        const winnerId=s.alive[0]||null;
+        const winnerId=st.alive[0]||null;
         for(const p of session.players) this.engine.markPlayed(session,p,p===winnerId?'win':'loss');
         if(winnerId) await this.engine.rewardOnce(session,winnerId,GAMES.chairs.rewards.win,'chairs-win');
         this.engine.delete(session);
-        return interaction.update(endPayload(session, `خرج: ${losers.map(userLabel).join(', ')||'—'}\n\n🏆 الفائز: ${winnerId?userLabel(winnerId):'لا أحد'}`));
+        return interaction.update(endPayload(session, `???: ${losers.map(userLabel).join(', ')||'?'}\n\n?? ??????: ${winnerId?userLabel(winnerId):'?? ???'}`));
       }
       this.engine.put(session);
-      return interaction.update({ ...this.chairsRender(session), content:`خرج: ${losers.map(userLabel).join(', ')||'—'}`, allowedMentions:{parse:[]} });
+      return interaction.update({ ...this.chairsRender(session), content:`???: ${losers.map(userLabel).join(', ')||'?'}`, allowedMentions:{parse:[]} });
     }
     return interaction.update({ ...this.chairsRender(session), allowedMentions:{parse:[]} });
   }

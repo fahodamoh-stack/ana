@@ -35,8 +35,13 @@ function coinDefs() {
 
 async function register(app, guild) {
   const defs = [...coinDefs(), ...app.games.definitions().map(b=>b.toJSON())];
-  await guild.commands.set(defs);
-  console.log(`[slash] registered ${defs.length} commands in ${guild.id}`);
+  const names = new Set(defs.map(d => d.name));
+  let existing = [];
+  try { existing = [...(await guild.commands.fetch()).values()]; } catch (_) { existing = []; }
+  const keep = existing.filter(c => !names.has(c.name)).map(c => c.toJSON());
+  const merged = [...keep, ...defs];
+  await guild.commands.set(merged);
+  console.log(`[slash] registered ${defs.length} app commands (${keep.length} existing kept) in ${guild.id}`);
 }
 
 async function handleSlash(app, interaction) {
@@ -62,15 +67,16 @@ async function handleSlash(app, interaction) {
     app.store.setPath(key, now);
     return interaction.reply({ content:`✅ You claimed **${amount}** coins. Balance: **${app.coins.balance(gid, interaction.user.id)}**`, flags: EPH });
   }
-  if (name === 'give') {
+    if (name === 'give') {
     const user = interaction.options.getUser('user', true);
     const amount = interaction.options.getInteger('amount', true);
-    if (user.id === interaction.user.id) return interaction.reply({ content:'You cannot give coins to yourself.', flags: EPH });
-    const bal = app.coins.balance(gid, interaction.user.id);
-    if (bal < amount) return interaction.reply({ content:`Not enough coins. Balance: ${bal}`, flags: EPH });
-    app.coins.remove(gid, interaction.user.id, amount);
-    app.coins.add(gid, user.id, amount);
-    return interaction.reply({ content:`✅ Gave **${amount}** coins to ${user}.` , allowedMentions:{parse:[]} });
+    const res = app.coins.transfer(gid, interaction.user.id, user.id, amount);
+    if (!res.ok) {
+      if (res.reason === 'self_transfer') return interaction.reply({ content:'?? ????? ????? ????? ?????.', flags: EPH });
+      if (res.reason === 'insufficient') return interaction.reply({ content:`????? ??? ????. ??????: ${res.balance || 0}`, flags: EPH });
+      return interaction.reply({ content:'???? ??? ????.', flags: EPH });
+    }
+    return interaction.reply({ content:`? ?? ????? **${res.amount}** ????? ??? ${user}.`, allowedMentions:{parse:[]} });
   }
   if (name === 'addcoins' || name === 'removecoins') {
     if (!interaction.memberPermissions?.has('Administrator')) return interaction.reply({ content:'Admins only.', flags: EPH });
@@ -109,7 +115,7 @@ async function main() {
     } catch (err) {
       console.error(err);
       try {
-        const body = { content: 'Error.', flags: EPH };
+        const body = { content: '??? ??? ????? ????? ?????. ???? ??? ????.', flags: EPH };
         if (interaction.deferred || interaction.replied) await interaction.followUp(body); else await interaction.reply(body);
       } catch (_) {}
     }
@@ -189,6 +195,15 @@ if (cmd === 'points') {
       console.error(err);
     }
   });
+
+  const shutdown = async (signal) => {
+    console.log(`[shutdown] ${signal}`);
+    try { app.store.close(); } catch (_) {}
+    try { client.destroy(); } catch (_) {}
+    process.exit(0);
+  };
+  process.on('SIGINT', () => { shutdown('SIGINT'); });
+  process.on('SIGTERM', () => { shutdown('SIGTERM'); });
 
   await client.login(token);
 }
