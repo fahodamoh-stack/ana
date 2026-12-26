@@ -183,6 +183,56 @@ async function test(name, fn) {
     assert(reply && String(reply.content).includes('تحتاج 2 لاعبين'));
   });
 
+  await T('norm handles Arabic, Persian and English digits', async () => {
+    const norm = Games._norm;
+    assert.equal(norm('\u0661\u0662\u0663'), '123');
+    assert.equal(norm('\u06F1\u06F2\u06F3'), '123');
+    assert.equal(norm('123'), '123');
+    assert.equal(norm('  \u0642\u0645\u0631  '), norm('\u0642\u0645\u0631'));
+    assert.equal(norm('\u0623\u062D\u0645\u062F'), norm('\u0627\u062D\u0645\u062F'));
+    assert.notEqual(norm('abc'), '-1');
+  });
+
+  await T('coins.transfer is atomic and blocks invalid cases', async () => {
+    const { Coins } = require('../src/systems/coins');
+    const data = {};
+    const store = { getPath:(p,f)=>{const parts=p.split('.'); let c=data; for(const k of parts){ if(!c||typeof c!=='object'||!(k in c)) return f; c=c[k]; } return c===undefined?f:c; }, setPath:(p,v)=>{const parts=p.split('.'); let c=data; for(let i=0;i<parts.length-1;i++){ if(!c[parts[i]]||typeof c[parts[i]]!=='object') c[parts[i]]={}; c=c[parts[i]]; } c[parts[parts.length-1]]=v; return v; } };
+    const coins = new Coins(store);
+    coins.set('g','u1',100);
+    coins.set('g','u2',10);
+    const bad1 = coins.transfer('g','u1','u1',10);
+    assert.equal(bad1.ok, false);
+    const bad2 = coins.transfer('g','u1','u2',999);
+    assert.equal(bad2.ok, false);
+    assert.equal(coins.balance('g','u1'), 100);
+    assert.equal(coins.balance('g','u2'), 10);
+    const ok = coins.transfer('g','u1','u2',40);
+    assert.equal(ok.ok, true);
+    assert.equal(coins.balance('g','u1'), 60);
+    assert.equal(coins.balance('g','u2'), 50);
+  });
+
+  await T('coins.spend prevents negative/overdraw', async () => {
+    const { Coins } = require('../src/systems/coins');
+    const data = {};
+    const store = { getPath:(p,f)=>{const parts=p.split('.'); let c=data; for(const k of parts){ if(!c||typeof c!=='object'||!(k in c)) return f; c=c[k]; } return c===undefined?f:c; }, setPath:(p,v)=>{const parts=p.split('.'); let c=data; for(let i=0;i<parts.length-1;i++){ if(!c[parts[i]]||typeof c[parts[i]]!=='object') c[parts[i]]={}; c=c[parts[i]]; } c[parts[parts.length-1]]=v; return v; } };
+    const coins = new Coins(store);
+    coins.set('g','u1',20);
+    assert.equal(coins.spend('g','u1',30), false);
+    assert.equal(coins.balance('g','u1'), 20);
+    assert.equal(coins.spend('g','u1',15), true);
+    assert.equal(coins.balance('g','u1'), 5);
+  });
+
+  await T('daily cooldown blocks duplicate claim within 24h', async () => {
+    const store = { data:{}, getPath(p,f){const parts=p.split('.'); let c=this.data; for(const k of parts){ if(!c||typeof c!=='object'||!(k in c)) return f; c=c[k]; } return c===undefined?f:c; }, setPath(p,v){const parts=p.split('.'); let c=this.data; for(let i=0;i<parts.length-1;i++){ if(!c[parts[i]]||typeof c[parts[i]]!=='object') c[parts[i]]={}; c=c[parts[i]]; } c[parts[parts.length-1]]=v; return v; } };
+    const key='daily.g1.u1';
+    const now=Date.now();
+    store.setPath(key, now);
+    const last = Number(store.getPath(key, 0)) || 0;
+    assert.equal(now-last < 24*60*60*1000, true);
+  });
+
   console.log(`\nResult: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();

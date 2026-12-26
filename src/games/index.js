@@ -19,7 +19,23 @@ function sid() { return `${Date.now().toString(36)}${Math.random().toString(36).
 function dayKey(ts = Date.now()) { return new Date(ts).toISOString().slice(0, 10); }
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 function shuffle(arr) { const a = arr.slice(); for (let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; }
-function norm(s){ const str=String(s??'').trim().toLowerCase().replace(/[\u0622\u0623\u0625\u0671]/g,'\u0627').replace(/\u0629/g,'\u0647').replace(/\u0649/g,'\u064A').replace(/[\u0624\u0626]/g,'\u0621').replace(/[\u064B-\u065F\u0670]/g,'').replace(/\s+/g,' '); return str.replace(/[\u0660-\u0669\u06F0-\u06F9]/g,(d)=>{const ar='??????????'; const fa='??????????'; const ai=ar.indexOf(d); if(ai>-1) return String(ai); const fi=fa.indexOf(d); if(fi>-1) return String(fi); return d;}); }
+function norm(s){
+  const str = String(s ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\u0622\u0623\u0625\u0671]/g, '\u0627')
+    .replace(/\u0629/g, '\u0647')
+    .replace(/\u0649/g, '\u064A')
+    .replace(/[\u0624\u0626]/g, '\u0621')
+    .replace(/[\u064B-\u065F\u0670]/g, '')
+    .replace(/\s+/g, ' ');
+  return str.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (d) => {
+    const cp = d.charCodeAt(0);
+    if (cp >= 0x0660 && cp <= 0x0669) return String(cp - 0x0660);
+    if (cp >= 0x06F0 && cp <= 0x06F9) return String(cp - 0x06F0);
+    return d;
+  });
+}
 
 function mkId(game, sessionId, action, extra = '') {
   return ['g', game, sessionId, action, extra].filter((x) => x !== undefined && x !== null).join(':');
@@ -251,7 +267,7 @@ function singleRender(session){ const s=session.state; if(s.kind==='memory') ret
   const row=new ActionRowBuilder(); s.choices.forEach((v,i)=> row.addComponents(new ButtonBuilder().setCustomId(mkId(session.game,session.sessionId,'ans',String(i))).setLabel(String(v).slice(0,80)).setStyle(ButtonStyle.Primary).setDisabled(session.status!=='active'))); return {embeds:[embed],components:[row]}; }
 function memoryRender(session){ const s=session.state; const rows=[]; const cols=4; const total=s.cards.length; const rowCount=Math.ceil(total/cols); for(let r=0;r<rowCount;r++){ const row=new ActionRowBuilder(); for(let c=0;c<cols;c++){ const i=r*cols+c; if(i>=total) break; const card=s.cards[i]; const label = (card.open||card.done)? card.v : '?'; row.addComponents(new ButtonBuilder().setCustomId(mkId('memory',session.sessionId,'flip',String(i))).setLabel(label).setStyle(card.done?ButtonStyle.Success:card.open?ButtonStyle.Primary:ButtonStyle.Secondary).setDisabled(session.status!=='active'||card.done||card.open)); } rows.push(row);} const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('???????').setDescription(`???? ???????.\n???????: **${s.moves}** | ?????????: **${s.matched}/${s.total}**`); return {embeds:[embed],components:rows.slice(0,5)}; }
 function sortRender(session){ const s=session.state; const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('رتب الأرقام').setDescription(`رتب الأرقام من الأصغر للأكبر.\nاختيارك: ${s.picked.length? s.picked.join(' , ') : '—'}\nالمتبقي: ${s.nums.filter(n=>!s.picked.includes(n)).join(' , ')}`); const row=new ActionRowBuilder(); for(const n of s.nums){ row.addComponents(new ButtonBuilder().setCustomId(mkId('sort',session.sessionId,'pick',String(n))).setLabel(String(n)).setStyle(ButtonStyle.Secondary).setDisabled(session.status!=='active' || s.picked.includes(n))); } return {embeds:[embed],components:[row]}; }
-module.exports = class Games {
+class Games {
   constructor(app){ this.app=app; this.engine=new GameEngine(app); }
   clearTimers(){ this.engine.clearAllTimers(); }
 
@@ -1146,3 +1162,10 @@ module.exports = class Games {
     return false;
   }
 };
+
+
+module.exports = Games;
+module.exports.Games = Games;
+module.exports._norm = norm;
+module.exports._rewardFor = rewardFor;
+module.exports._makeSingleState = makeSingleState;
