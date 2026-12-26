@@ -2,7 +2,10 @@
 
 const fs = require('fs');
 const path = require('path');
-const { Client, GatewayIntentBits, Events } = require('discord.js');
+const { Client, GatewayIntentBits, Events, SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
+const { createApp } = require('./src/app');
+
+const EPH = MessageFlags.Ephemeral;
 
 function loadEnv(file) {
   try {
@@ -14,6 +17,72 @@ function loadEnv(file) {
   } catch (_) {}
 }
 
+function coinDefs() {
+  return [
+    new SlashCommandBuilder().setName('coins').setDescription('Show your coins').addUserOption(o=>o.setName('user').setDescription('User')),
+    new SlashCommandBuilder().setName('daily').setDescription('Claim daily coins'),
+    new SlashCommandBuilder().setName('give').setDescription('Give coins to a user')
+      .addUserOption(o=>o.setName('user').setDescription('User').setRequired(true))
+      .addIntegerOption(o=>o.setName('amount').setDescription('Amount').setRequired(true).setMinValue(1)),
+    new SlashCommandBuilder().setName('addcoins').setDescription('Admin: add coins')
+      .addUserOption(o=>o.setName('user').setDescription('User').setRequired(true))
+      .addIntegerOption(o=>o.setName('amount').setDescription('Amount').setRequired(true).setMinValue(1)),
+    new SlashCommandBuilder().setName('removecoins').setDescription('Admin: remove coins')
+      .addUserOption(o=>o.setName('user').setDescription('User').setRequired(true))
+      .addIntegerOption(o=>o.setName('amount').setDescription('Amount').setRequired(true).setMinValue(1)),
+  ].map(b=>b.toJSON());
+}
+
+async function register(app, guild) {
+  const defs = [...coinDefs(), ...app.games.definitions().map(b=>b.toJSON())];
+  await guild.commands.set(defs);
+  console.log(`[slash] registered ${defs.length} commands in ${guild.id}`);
+}
+
+async function handleSlash(app, interaction) {
+  const name = interaction.commandName;
+  if (name === 'games') return app.games.handleSlash(interaction);
+  const gid = interaction.guildId;
+  if (name === 'coins') {
+    const user = interaction.options.getUser('user') || interaction.user;
+    const bal = app.coins.balance(gid, user.id);
+    return interaction.reply({ embeds:[new EmbedBuilder().setColor(0x2b2d31).setTitle('Coins').setDescription(`${user} has **${bal}** coins.`)], flags: EPH });
+  }
+  if (name === 'daily') {
+    const key = `daily.${gid}.${interaction.user.id}`;
+    const last = Number(app.store.getPath(key, 0)) || 0;
+    const now = Date.now();
+    if (now - last < 24*60*60*1000) {
+      const left = 24*60*60*1000 - (now-last);
+      const hrs = Math.ceil(left/3600000);
+      return interaction.reply({ content:`You already claimed daily. Try again in ~${hrs}h.`, flags: EPH });
+    }
+    const amount = 100;
+    app.coins.add(gid, interaction.user.id, amount);
+    app.store.setPath(key, now);
+    return interaction.reply({ content:`✅ You claimed **${amount}** coins. Balance: **${app.coins.balance(gid, interaction.user.id)}**`, flags: EPH });
+  }
+  if (name === 'give') {
+    const user = interaction.options.getUser('user', true);
+    const amount = interaction.options.getInteger('amount', true);
+    if (user.id === interaction.user.id) return interaction.reply({ content:'You cannot give coins to yourself.', flags: EPH });
+    const bal = app.coins.balance(gid, interaction.user.id);
+    if (bal < amount) return interaction.reply({ content:`Not enough coins. Balance: ${bal}`, flags: EPH });
+    app.coins.remove(gid, interaction.user.id, amount);
+    app.coins.add(gid, user.id, amount);
+    return interaction.reply({ content:`✅ Gave **${amount}** coins to ${user}.` , allowedMentions:{parse:[]} });
+  }
+  if (name === 'addcoins' || name === 'removecoins') {
+    if (!interaction.memberPermissions?.has('Administrator')) return interaction.reply({ content:'Admins only.', flags: EPH });
+    const user = interaction.options.getUser('user', true);
+    const amount = interaction.options.getInteger('amount', true);
+    if (name === 'addcoins') { app.coins.add(gid, user.id, amount); return interaction.reply({ content:`Added **${amount}** coins to ${user}. Balance: **${app.coins.balance(gid,user.id)}**`, allowedMentions:{parse:[]} }); }
+    app.coins.remove(gid, user.id, amount);
+    return interaction.reply({ content:`Removed up to **${amount}** coins from ${user}. Balance: **${app.coins.balance(gid,user.id)}**`, allowedMentions:{parse:[]} });
+  }
+  return interaction.reply({ content:'Unknown command.', flags: EPH });
+}
+
 async function main() {
   loadEnv(path.join(__dirname, '.env'));
   const config = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
@@ -21,7 +90,31 @@ async function main() {
   if (!token) throw new Error('Missing DISCORD_TOKEN');
 
   const client = new Client({ intents: [GatewayIntentBits.Guilds] });
-  client.once(Events.ClientReady, () => console.log(`[ready] ${client.user.tag}`));
+  const app = createApp({ client, config, rootDir: __dirname });
+
+  client.once(Events.ClientReady, async () => {
+    console.log(`[ready] ${client.user.tag}`);
+    const guildId = config.guildId && config.guildId !== '0' ? config.guildId : client.guilds.cache.first()?.id;
+    if (guildId) {
+      const guild = client.guilds.cache.get(guildId) || await client.guilds.fetch(guildId).catch(()=>null);
+      if (guild) await register(app, guild);
+    }
+  });
+
+  client.on(Events.InteractionCreate, async (interaction) => {
+    try {
+      if (interaction.isChatInputCommand()) return await handleSlash(app, interaction);
+      const id = interaction.customId || '';
+      if (id.startsWith('g:')) return await app.games.handleComponent(interaction);
+    } catch (err) {
+      console.error(err);
+      try {
+        const body = { content: 'Error.', flags: EPH };
+        if (interaction.deferred || interaction.replied) await interaction.followUp(body); else await interaction.reply(body);
+      } catch (_) {}
+    }
+  });
+
   await client.login(token);
 }
 
