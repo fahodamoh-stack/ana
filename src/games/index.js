@@ -19,7 +19,7 @@ function sid() { return `${Date.now().toString(36)}${Math.random().toString(36).
 function dayKey(ts = Date.now()) { return new Date(ts).toISOString().slice(0, 10); }
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 function shuffle(arr) { const a = arr.slice(); for (let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; }
-function norm(s){ return String(s||'').trim().toLowerCase().replace(/[\u0622\u0623\u0625]/g,'\u0627').replace(/\u0629/g,'\u0647').replace(/\u0649/g,'\u064A').replace(/[\u0624\u0626]/g,'\u0621').replace(/[\u064B-\u065F]/g,'').replace(/[\u0660-\u0669]/g,(d)=>String('??????????'.indexOf(d))); }
+function norm(s){ return String(s||'').trim().toLowerCase().replace(/[\u0622\u0623\u0625]/g,'\u0627').replace(/\u0629/g,'\u0647').replace(/\u0649/g,'\u064A').replace(/[\u0624\u0626]/g,'\u0621').replace(/[\u064B-\u065F]/g,'').replace(/[\u0660-\u0669]/g,(d)=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))); }
 
 function mkId(game, sessionId, action, extra = '') {
   return ['g', game, sessionId, action, extra].filter((x) => x !== undefined && x !== null).join(':');
@@ -259,12 +259,12 @@ module.exports = class Games {
     const gameChoices = [
       {name:'XO (2 players)',value:'ttt'},{name:'RPS (2 players)',value:'rps'},{name:'Guess Number (group)',value:'gnum'},
       {name:'Roulette (group)',value:'roulette'},{name:'Bomb (group)',value:'bomb'},
-      {name:'Math',value:'math'},{name:'Scramble/???',value:'scramble'},{name:'Reverse/???',value:'reverse'},
-      {name:'True/False',value:'tf'},{name:'Capital/?????',value:'capital'},{name:'Emoji',value:'emoji'},
+      {name:'Math',value:'math'},{name:'Scramble/رتب',value:'scramble'},{name:'Reverse/عكس',value:'reverse'},
+      {name:'True/False',value:'tf'},{name:'Capital/عواصم',value:'capital'},{name:'Emoji',value:'emoji'},
       {name:'Missing Word',value:'missing'},{name:'Sequence',value:'sequence'},{name:'Who Is It',value:'who'},
-      {name:'Flags/?????',value:'flag'},{name:'Fast/????',value:'fast'},{name:'Decode/???',value:'decode'},
-      {name:'Logos/??????',value:'logos'},{name:'Memory/???????',value:'memory'},      {name:'Sort Numbers/???-???????',value:'sort'},
-      {name:'Hide/?????',value:'hide'},{name:'Chairs/?????',value:'chairs'},{name:'Imposter/???????',value:'imposter'},{name:'Spy/?????',value:'spy'},{name:'Auction/????',value:'auction'},
+      {name:'Flags/اعلام',value:'flag'},{name:'Fast/اسرع',value:'fast'},{name:'Decode/فكك',value:'decode'},
+      {name:'Logos/شعارات',value:'logos'},{name:'Memory/الذاكرة',value:'memory'},{name:'Sort Numbers/رتب-الارقام',value:'sort'},
+      {name:'Hide/اخفاء',value:'hide'},{name:'Chairs/كراسي',value:'chairs'},{name:'Imposter/المحتال',value:'imposter'},{name:'Spy/الجاسوس',value:'spy'},{name:'Auction/مزاد',value:'auction'},
     ];
     return [new SlashCommandBuilder().setName('games').setDescription('Play games')
       .addSubcommand((s)=>s.setName('menu').setDescription('Open games menu'))
@@ -281,14 +281,14 @@ module.exports = class Games {
     if(sub==='profile'){
       const user=interaction.options.getUser('user')||interaction.user;
       const stats=this.app.store.getPath(`games.stats.${interaction.guildId}.${user.id}`,{})||{};
-      const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle(`???? ?????? ? ${user.username}`).setDescription(`???????: **${stats.gamesPlayed||0}**\n???: **${stats.wins||0}**\n?????: **${stats.losses||0}**\n?????: **${stats.draws||0}**\n????? ??????: **${stats.coinsEarned||0}**`);
+      const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle(`نقاط اللاعب — ${user.username}`).setDescription(`الألعاب: **${stats.gamesPlayed||0}**\nفوز: **${stats.wins||0}**\nخسارة: **${stats.losses||0}**\nتعادل: **${stats.draws||0}**\nكوينز مكتسبة: **${stats.coinsEarned||0}**`);
       return interaction.reply({embeds:[embed], flags: EPH});
     }
     if(sub==='leaderboard'){
       const guildStats=this.app.store.getPath(`games.stats.${interaction.guildId}`,{})||{};
       const top=Object.entries(guildStats).map(([userId,s])=>({userId,wins:Number(s?.wins)||0,coins:Number(s?.coinsEarned)||0})).sort((a,b)=>b.wins-a.wins||b.coins-a.coins).slice(0,10);
-      const lines=top.length?top.map((x,i)=>`**${i+1}.** <@${x.userId}> ? ${x.wins} ??? (${x.coins} coins)`):'?? ???? ?????? ???.';
-      return interaction.reply({embeds:[new EmbedBuilder().setColor(0x2b2d31).setTitle('?? ?????????').setDescription(lines.join('\n'))], flags: EPH});
+      const lines=top.length?top.map((x,i)=>`**${i+1}.** <@${x.userId}> — ${x.wins} فوز (${x.coins} coins)`):'لا يوجد بيانات بعد.';
+      return interaction.reply({embeds:[new EmbedBuilder().setColor(0x2b2d31).setTitle('🏆 المتصدرين').setDescription(lines.join('\n'))], flags: EPH});
     }
     if(sub==='play'){
       const game=interaction.options.getString('game', true);
@@ -531,9 +531,9 @@ module.exports = class Games {
 
   rouletteRender(session){
     const s=session.state;
-    const alive = (s.alive||[]).map(userLabel).join(', ') || '?';
-    const out = (s.eliminated||[]).map(userLabel).join(', ') || '?';
-    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('?? ?????').setDescription(`??????: **${s.round||1}**\n???????: ${alive}\n????????: ${out}\n\n?????? ???? Spin ?????? ???? ??????.`);
+    const alive = (s.alive||[]).map(userLabel).join(', ') || '—';
+    const out = (s.eliminated||[]).map(userLabel).join(', ') || '—';
+    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('🔫 روليت').setDescription(`الجولة: **${s.round||1}**\nالباقون: ${alive}\nالخارجون: ${out}\n\nالمضيف يضغط Spin لإقصاء لاعب عشوائي.`);
     const row=new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId(mkId('roulette',session.sessionId,'spin')).setLabel('Spin').setStyle(ButtonStyle.Danger).setDisabled(session.status!=='active' || (s.alive||[]).length<=1),
       new ButtonBuilder().setCustomId(mkId('roulette',session.sessionId,'cancel')).setLabel('Cancel').setStyle(ButtonStyle.Secondary)
@@ -542,9 +542,11 @@ module.exports = class Games {
   }
 
   async handleRoulette(interaction, session){
-    if(interaction.user.id !== session.ownerId) return interaction.reply({content:'??? ?????? ????? ?????.', flags:EPH});
+    const action = String(interaction.customId.split(':')[3]);
+    if (action === 'cancel') return this.cancel(interaction, session);
+    if(interaction.user.id !== session.ownerId) return interaction.reply({content:'فقط المضيف يمكنه الضغط.', flags:EPH});
     const alive = session.state.alive || [];
-    if (alive.length <= 1) return interaction.reply({content:'?????? ?????.', flags:EPH});
+    if (alive.length <= 1) return interaction.reply({content:'اللعبة انتهت.', flags:EPH});
     const idx = Math.floor(Math.random()*alive.length);
     const [lost] = alive.splice(idx,1);
     session.state.eliminated = session.state.eliminated || [];
@@ -553,28 +555,27 @@ module.exports = class Games {
     if (alive.length === 1){
       session.status='ended';
       const winnerId = alive[0];
-      for (const p of session.players) this.engine.markPlayed(session, p, p===winnerId?'win':(p===lost?'loss':'loss'));
+      for (const p of session.players) this.engine.markPlayed(session, p, p===winnerId?'win':'loss');
       const r = await this.engine.rewardOnce(session, winnerId, GAMES.roulette.rewards.win, 'roulette-win');
       this.engine.delete(session);
-      return interaction.update(endPayload(session, `?? ${userLabel(lost)} ???!\n\n?? ??????: ${userLabel(winnerId)}${r.granted?` (+${r.granted} coins)`:''}`));
+      return interaction.update(endPayload(session, `💥 ${userLabel(lost)} خرج!\n\n🏆 الفائز: ${userLabel(winnerId)}${r.granted?` (+${r.granted} coins)`:''}`));
     }
     this.engine.put(session);
-    return interaction.update({ ...this.rouletteRender(session), content: `?? ${userLabel(lost)} ???!`, allowedMentions:{parse:[]} });
+    return interaction.update({ ...this.rouletteRender(session), content: `💥 ${userLabel(lost)} خرج!`, allowedMentions:{parse:[]} });
   }
 
   bombRender(session){
     const s=session.state;
-    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('?? ???????').setDescription(`??????? ??: ${userLabel(s.holder)}\n????? ????? ??? ?? ?????!`);
+    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('💣 القنبلة').setDescription(`القنبلة مع: ${userLabel(s.holder)}\nمررها بسرعة قبل أن تنفجر!`);
     const row=new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(mkId('bomb',session.sessionId,'pass')).setLabel('Pass ??').setStyle(ButtonStyle.Danger).setDisabled(session.status!=='active')
+      new ButtonBuilder().setCustomId(mkId('bomb',session.sessionId,'pass')).setLabel('Pass 💣').setStyle(ButtonStyle.Danger).setDisabled(session.status!=='active')
     );
     return {embeds:[embed], components:[row]};
   }
 
   async handleBomb(interaction, session){
-    if(interaction.user.id !== session.state.holder) return interaction.reply({content:'??????? ???? ???.', flags:EPH});
+    if(interaction.user.id !== session.state.holder) return interaction.reply({content:'القنبلة ليست معك.', flags:EPH});
     session.state.passes = (session.state.passes||0) + 1;
-    // random explosion chance increases
     const chance = Math.min(0.15 + session.state.passes * 0.12, 0.85);
     const boom = Math.random() < chance || session.state.passes >= session.state.maxPasses;
     if (boom) {
@@ -585,9 +586,8 @@ module.exports = class Games {
       for (const p of session.players) this.engine.markPlayed(session, p, p===winnerId?'win':'loss');
       const r = await this.engine.rewardOnce(session, winnerId, GAMES.bomb.rewards.win, 'bomb-win');
       this.engine.delete(session);
-      return interaction.update(endPayload(session, `?? ?????? ??????? ?? ${userLabel(loserId)}!\n?? ??????: ${userLabel(winnerId)}${r.granted?` (+${r.granted} coins)`:''}`));
+      return interaction.update(endPayload(session, `💥 انفجرت القنبلة مع ${userLabel(loserId)}!\n🏆 الفائز: ${userLabel(winnerId)}${r.granted?` (+${r.granted} coins)`:''}`));
     }
-    // pass to next
     const others = session.players.filter(p=>p!==session.state.holder);
     session.state.holder = pick(others.length?others:session.players);
     this.engine.put(session);
@@ -597,9 +597,9 @@ module.exports = class Games {
   async handleMemory(interaction, session, extra){
     const idx = Number(extra[0]);
     const s = session.state;
-    if(!Number.isInteger(idx) || !s.cards[idx]) return interaction.reply({content:'?? ????? ???????.', flags:EPH});
+    if(!Number.isInteger(idx) || !s.cards[idx]) return interaction.reply({content:'خيار غير صالح.', flags:EPH});
     const card = s.cards[idx];
-    if(card.open || card.done) return interaction.reply({content:'??? ??????? ??????.', flags:EPH});
+    if(card.open || card.done) return interaction.reply({content:'هذه البطاقة مكشوفة.', flags:EPH});
     card.open = true;
     const openCards = s.cards.filter(c=>c.open && !c.done);
     if (openCards.length === 2) {
@@ -612,12 +612,11 @@ module.exports = class Games {
           this.engine.markPlayed(session, session.players[0], 'win');
           const r = await this.engine.rewardOnce(session, session.players[0], rewardFor('memory', s.difficulty), 'memory-win');
           this.engine.delete(session);
-          return interaction.update(endPayload(session, `?? ?????! ????? ??????? ?? ${s.moves} ????.${r.granted?` +${r.granted} coins.`:''}`));
+          return interaction.update(endPayload(session, `🎉 ممتاز! أكملت الذاكرة في ${s.moves} حركة.${r.granted?` +${r.granted} coins.`:''}`));
         }
         this.engine.put(session);
         return interaction.update({ ...memoryRender(session), allowedMentions:{parse:[]} });
       }
-      // mismatch: show briefly by updating then flipping back after delay
       this.engine.put(session);
       await interaction.update({ ...memoryRender(session), allowedMentions:{parse:[]} });
       setTimeout(async ()=>{
@@ -636,22 +635,21 @@ module.exports = class Games {
   async handleSort(interaction, session, extra){
     const n = Number(extra[0]);
     const s = session.state;
-    if(!s.nums.includes(n) || s.picked.includes(n)) return interaction.reply({content:'?????? ??? ????.', flags:EPH});
+    if(!s.nums.includes(n) || s.picked.includes(n)) return interaction.reply({content:'اختيار غير صالح.', flags:EPH});
     s.picked.push(n);
     if (s.picked.length === s.nums.length) {
       session.status='ended';
       const correct = s.picked.every((v,i)=>v===s.answer[i]);
       this.engine.markPlayed(session, session.players[0], correct?'win':'loss');
       let text;
-      if(correct){ const r=await this.engine.rewardOnce(session, session.players[0], rewardFor('sort', s.difficulty), 'sort-win'); text=`? ????? ????! ${s.answer.join(' , ')}${r.granted?` (+${r.granted} coins)`:''}`; }
-      else text=`? ????? ????. ??????: ${s.answer.join(' , ')}`;
+      if(correct){ const r=await this.engine.rewardOnce(session, session.players[0], rewardFor('sort', s.difficulty), 'sort-win'); text=`✅ ترتيب صحيح! ${s.answer.join(' , ')}${r.granted?` (+${r.granted} coins)`:''}`; }
+      else text=`❌ ترتيب خاطئ. الصحيح: ${s.answer.join(' , ')}`;
       this.engine.delete(session);
       return interaction.update(endPayload(session, text));
     }
     this.engine.put(session);
     return interaction.update({ ...sortRender(session), allowedMentions:{parse:[]} });
   }
-
 
   hideRender(session){
     const s=session.state;

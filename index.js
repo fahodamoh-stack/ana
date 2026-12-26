@@ -164,10 +164,11 @@ async function main() {
       };
       const cmd = alias[name];
       if (!cmd) return;
-      if (cmd === 'help') {
-        return message.reply({ content: 'أوامر الألعاب:\nفردية: !اسرع !صح-خطأ !ايموجي !رتب !فكك !شعارات !الفراغ !اعلام !الذاكرة !رتب-الارقام !رياضيات !عكس !عواصم !متتالية !من-هو\nجماعية: !روليت !mafia !auction !bomb !chairs !guess-number !hide !imposter !rps !spy !woodle !xo\nعام: !فعالية !نقاطي !leaderboard !resetpoints !help', allowedMentions:{parse:[]} });
+            if (cmd === 'help') {
+        const pfx = prefix;
+        return message.reply({ content: `????? ???????:\n?????: ${pfx}???? ${pfx}??-??? ${pfx}?????? ${pfx}??? ${pfx}??? ${pfx}?????? ${pfx}?????? ${pfx}????? ${pfx}??????? ${pfx}???-??????? ${pfx}??????? ${pfx}??? ${pfx}????? ${pfx}??????? ${pfx}??-??\n??????: ${pfx}????? ${pfx}mafia ${pfx}auction ${pfx}bomb ${pfx}chairs ${pfx}guess-number ${pfx}hide ${pfx}imposter ${pfx}rps ${pfx}spy ${pfx}woodle ${pfx}xo\n???: ${pfx}?????? ${pfx}????? ${pfx}leaderboard ${pfx}resetpoints ${pfx}help`, allowedMentions:{parse:[]} });
       }
-      if (cmd === 'points') {
+if (cmd === 'points') {
         const stats = app.store.getPath(`games.stats.${message.guildId}.${message.author.id}`, {}) || {};
         return message.reply({ content: `نقاطك: ألعاب ${stats.gamesPlayed||0} | فوز ${stats.wins||0} | خسارة ${stats.losses||0} | تعادل ${stats.draws||0} | كوينز ${stats.coinsEarned||0}`, allowedMentions:{parse:[]} });
       }
