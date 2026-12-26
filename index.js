@@ -165,7 +165,7 @@ async function main() {
       const cmd = alias[name];
       if (!cmd) return;
       if (cmd === 'help') {
-        return message.reply({ content: 'أوامر الألعاب:\n!اسرع !صح-خطأ !ايموجي !رتب !فكك !شعارات !الفراغ !اعلام !الذاكرة !رتب-الارقام !رياضيات !عكس !عواصم !متتالية !من-هو\nجماعية: !روليت !bomb !guess-number !xo !rps\nعام: !نقاطي !leaderboard !resetpoints !help', allowedMentions:{parse:[]} });
+        return message.reply({ content: 'أوامر الألعاب:\nفردية: !اسرع !صح-خطأ !ايموجي !رتب !فكك !شعارات !الفراغ !اعلام !الذاكرة !رتب-الارقام !رياضيات !عكس !عواصم !متتالية !من-هو\nجماعية: !روليت !mafia !auction !bomb !chairs !guess-number !hide !imposter !rps !spy !woodle !xo\nعام: !فعالية !نقاطي !leaderboard !resetpoints !help', allowedMentions:{parse:[]} });
       }
       if (cmd === 'points') {
         const stats = app.store.getPath(`games.stats.${message.guildId}.${message.author.id}`, {}) || {};

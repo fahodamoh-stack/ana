@@ -263,7 +263,8 @@ module.exports = class Games {
       {name:'True/False',value:'tf'},{name:'Capital/?????',value:'capital'},{name:'Emoji',value:'emoji'},
       {name:'Missing Word',value:'missing'},{name:'Sequence',value:'sequence'},{name:'Who Is It',value:'who'},
       {name:'Flags/?????',value:'flag'},{name:'Fast/????',value:'fast'},{name:'Decode/???',value:'decode'},
-      {name:'Logos/??????',value:'logos'},{name:'Memory/???????',value:'memory'},{name:'Sort Numbers/???-???????',value:'sort'},
+      {name:'Logos/??????',value:'logos'},{name:'Memory/???????',value:'memory'},      {name:'Sort Numbers/???-???????',value:'sort'},
+      {name:'Hide/?????',value:'hide'},{name:'Chairs/?????',value:'chairs'},{name:'Imposter/???????',value:'imposter'},{name:'Spy/?????',value:'spy'},{name:'Auction/????',value:'auction'},
     ];
     return [new SlashCommandBuilder().setName('games').setDescription('Play games')
       .addSubcommand((s)=>s.setName('menu').setDescription('Open games menu'))
@@ -327,6 +328,13 @@ module.exports = class Games {
         new ButtonBuilder().setCustomId('g:menu:0:play:ttt').setLabel('XO').setStyle(ButtonStyle.Primary),
         new ButtonBuilder().setCustomId('g:menu:0:play:rps').setLabel('RPS').setStyle(ButtonStyle.Primary),
       ),
+      new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId('g:menu:0:play:hide').setLabel('?????').setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId('g:menu:0:play:chairs').setLabel('?????').setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId('g:menu:0:play:imposter').setLabel('???????').setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId('g:menu:0:play:spy').setLabel('???????').setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId('g:menu:0:play:auction').setLabel('????').setStyle(ButtonStyle.Primary),
+      ),
     ];
     const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('🎮 ألعاب Glory').setDescription('اختر لعبة من الأزرار. للألعاب الجماعية: اضغط Join ثم Start.');
     const payload={embeds:[embed],components:rows};
@@ -386,7 +394,7 @@ module.exports = class Games {
     }
 
     // group/lobby
-    if (game.code === 'gnum') session.state = gnumMakeState(session.players, opts.difficulty||'easy');
+    if (game.code === 'gnum' || game.code === 'guessnumber') session.state = gnumMakeState(session.players, opts.difficulty||'easy');
     else if (game.code === 'roulette') session.state = { round:1, alive:[...session.players], eliminated:[] };
     else if (game.code === 'bomb') session.state = { holder: session.players[0], passes:0, maxPasses: 3 + Math.floor(Math.random()*5) };
     else session.state = game.makeState ? game.makeState(session.players) : { };
@@ -432,7 +440,7 @@ module.exports = class Games {
     if(err) return interaction.reply({content:err, flags:EPH});
     session.players.push(interaction.user.id);
     // re-init state for games that depend on player list
-    if (session.game === 'gnum') session.state = gnumMakeState(session.players, session.state?.difficulty||'easy');
+    if (session.game === 'gnum' || session.game === 'guessnumber') session.state = gnumMakeState(session.players, session.state?.difficulty||'easy');
     else if (session.game === 'roulette') session.state = { round:1, alive:[...session.players], eliminated:[] };
     else if (session.game === 'bomb') session.state = { holder: session.players[0], passes:0, maxPasses: 3 + Math.floor(Math.random()*5) };
     else if (GAMES[session.game]?.makeState) session.state = GAMES[session.game].makeState(session.players);
