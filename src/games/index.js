@@ -120,30 +120,37 @@ class GameEngine {
 }
 
 const SINGLE = new Set(['math','scramble','reverse','tf','capital','emoji','missing','sequence','who','flag','fast','decode','logos','memory','sort']);
-const GROUP = new Set(['ttt','rps','gnum','roulette','bomb','guessnumber','xo']);
+const GROUP = new Set(['ttt','rps','gnum','roulette','bomb','guessnumber','hide','imposter','spy','chairs','auction','mafia','woodle']);
 
 const GAMES = {
-  ttt:{ code:'ttt', name:'XO', minاللاعبون:2,maxاللاعبون:2, rewards:{win:40,draw:10,lose:0}, makeState:(players)=>({board:Array(9).fill(null),turn:0,marks:{[players[0]]:'X',[players[1]]:'O'}}) },
-  rps:{ code:'rps', name:'Rock Paper Scissors', minاللاعبون:2,maxاللاعبون:2, rewards:{win:30,draw:10,lose:0}, makeState:(players)=>({round:1,picks:{},score:{[players[0]]:0,[players[1]]:0},bestOf:3}) },
-  gnum:{ code:'gnum', name:'Guess The Number', minاللاعبون:2,maxاللاعبون:8, rewards:{win:30,draw:0,lose:0} },
-  roulette:{ code:'roulette', name:'Roulette', minاللاعبون:2,maxاللاعبون:12, rewards:{win:50,draw:0,lose:0} },
-  bomb:{ code:'bomb', name:'Hot Potato Bomb', minاللاعبون:2,maxاللاعبون:10, rewards:{win:40,draw:0,lose:0} },
-  guessnumber:{ code:'guessnumber', name:'Guess Number (Group)', minاللاعبون:2,maxاللاعبون:10, rewards:{win:35,draw:0,lose:0} },
-  math:{ code:'math', name:'???????', minاللاعبون:1,maxاللاعبون:1, rewards:{win:20,draw:0,lose:0} },
-  scramble:{ code:'scramble', name:'???', minاللاعبون:1,maxاللاعبون:1, rewards:{win:20,draw:0,lose:0} },
-  reverse:{ code:'reverse', name:'???', minاللاعبون:1,maxاللاعبون:1, rewards:{win:20,draw:0,lose:0} },
-  tf:{ code:'tf', name:'??-???', minاللاعبون:1,maxاللاعبون:1, rewards:{win:15,draw:0,lose:0} },
-  capital:{ code:'capital', name:'?????', minاللاعبون:1,maxاللاعبون:1, rewards:{win:20,draw:0,lose:0} },
-  emoji:{ code:'emoji', name:'??????', minاللاعبون:1,maxاللاعبون:1, rewards:{win:20,draw:0,lose:0} },
-  missing:{ code:'missing', name:'??????', minاللاعبون:1,maxاللاعبون:1, rewards:{win:20,draw:0,lose:0} },
-  sequence:{ code:'sequence', name:'???????', minاللاعبون:1,maxاللاعبون:1, rewards:{win:25,draw:0,lose:0} },
-  who:{ code:'who', name:'?? ??', minاللاعبون:1,maxاللاعبون:1, rewards:{win:20,draw:0,lose:0} },
-  flag:{ code:'flag', name:'?????', minاللاعبون:1,maxاللاعبون:1, rewards:{win:20,draw:0,lose:0} },
-  fast:{ code:'fast', name:'????', minاللاعبون:1,maxاللاعبون:1, rewards:{win:20,draw:0,lose:0} },
-  decode:{ code:'decode', name:'???', minاللاعبون:1,maxاللاعبون:1, rewards:{win:20,draw:0,lose:0} },
-  logos:{ code:'logos', name:'??????', minاللاعبون:1,maxاللاعبون:1, rewards:{win:20,draw:0,lose:0} },
-  memory:{ code:'memory', name:'???????', minاللاعبون:1,maxاللاعبون:1, rewards:{win:25,draw:0,lose:0} },
-  sort:{ code:'sort', name:'???-???????', minاللاعبون:1,maxاللاعبون:1, rewards:{win:25,draw:0,lose:0} },
+  ttt:{ code:'ttt', name:'XO', minPlayers:2,maxPlayers:2, rewards:{win:40,draw:10,lose:0}, makeState:(players)=>({board:Array(9).fill(null),turn:0,marks:{[players[0]]:'X',[players[1]]:'O'}}) },
+  rps:{ code:'rps', name:'Rock Paper Scissors', minPlayers:2,maxPlayers:2, rewards:{win:30,draw:10,lose:0}, makeState:(players)=>({round:1,picks:{},score:{[players[0]]:0,[players[1]]:0},bestOf:3}) },
+  gnum:{ code:'gnum', name:'خمن الرقم', minPlayers:2,maxPlayers:8, rewards:{win:30,draw:0,lose:0} },
+  roulette:{ code:'roulette', name:'روليت', minPlayers:2,maxPlayers:12, rewards:{win:50,draw:0,lose:0} },
+  bomb:{ code:'bomb', name:'القنبلة', minPlayers:2,maxPlayers:10, rewards:{win:40,draw:0,lose:0} },
+  guessnumber:{ code:'guessnumber', name:'خمن الرقم (جماعي)', minPlayers:2,maxPlayers:10, rewards:{win:35,draw:0,lose:0} },
+  hide:{ code:'hide', name:'اخفاء الارقام', minPlayers:2,maxPlayers:10, rewards:{win:40,draw:0,lose:0} },
+  chairs:{ code:'chairs', name:'الكراسي الموسيقية', minPlayers:2,maxPlayers:10, rewards:{win:35,draw:0,lose:0} },
+  imposter:{ code:'imposter', name:'المحتال', minPlayers:3,maxPlayers:10, rewards:{win:45,draw:0,lose:0} },
+  spy:{ code:'spy', name:'الجاسوس', minPlayers:3,maxPlayers:10, rewards:{win:45,draw:0,lose:0} },
+  auction:{ code:'auction', name:'المزاد', minPlayers:2,maxPlayers:10, rewards:{win:35,draw:0,lose:0} },
+  mafia:{ code:'mafia', name:'مافيا', minPlayers:4,maxPlayers:12, rewards:{win:60,draw:0,lose:0} },
+  woodle:{ code:'woodle', name:'ووردل', minPlayers:2,maxPlayers:8, rewards:{win:35,draw:0,lose:0} },
+  math:{ code:'math', name:'رياضيات', minPlayers:1,maxPlayers:1, rewards:{win:20,draw:0,lose:0} },
+  scramble:{ code:'scramble', name:'رتب', minPlayers:1,maxPlayers:1, rewards:{win:20,draw:0,lose:0} },
+  reverse:{ code:'reverse', name:'عكس', minPlayers:1,maxPlayers:1, rewards:{win:20,draw:0,lose:0} },
+  tf:{ code:'tf', name:'صح-خطأ', minPlayers:1,maxPlayers:1, rewards:{win:15,draw:0,lose:0} },
+  capital:{ code:'capital', name:'عواصم', minPlayers:1,maxPlayers:1, rewards:{win:20,draw:0,lose:0} },
+  emoji:{ code:'emoji', name:'ايموجي', minPlayers:1,maxPlayers:1, rewards:{win:20,draw:0,lose:0} },
+  missing:{ code:'missing', name:'الفراغ', minPlayers:1,maxPlayers:1, rewards:{win:20,draw:0,lose:0} },
+  sequence:{ code:'sequence', name:'متتالية', minPlayers:1,maxPlayers:1, rewards:{win:25,draw:0,lose:0} },
+  who:{ code:'who', name:'من هو', minPlayers:1,maxPlayers:1, rewards:{win:20,draw:0,lose:0} },
+  flag:{ code:'flag', name:'اعلام', minPlayers:1,maxPlayers:1, rewards:{win:20,draw:0,lose:0} },
+  fast:{ code:'fast', name:'اسرع', minPlayers:1,maxPlayers:1, rewards:{win:20,draw:0,lose:0} },
+  decode:{ code:'decode', name:'فكك', minPlayers:1,maxPlayers:1, rewards:{win:20,draw:0,lose:0} },
+  logos:{ code:'logos', name:'شعارات', minPlayers:1,maxPlayers:1, rewards:{win:20,draw:0,lose:0} },
+  memory:{ code:'memory', name:'الذاكرة', minPlayers:1,maxPlayers:1, rewards:{win:25,draw:0,lose:0} },
+  sort:{ code:'sort', name:'رتب الارقام', minPlayers:1,maxPlayers:1, rewards:{win:25,draw:0,lose:0} },
 };
 
 function rewardFor(gameCode, difficulty) {
@@ -190,6 +197,46 @@ function makeSingleState(code, difficulty='easy') {
     return { kind:'sort', difficulty:d, prompt:`رتب الأرقام من الأصغر للأكبر:`, nums, answer, picked:[], deadline: now()+30000 };
   }
   return makeMathQuestion(d);
+}
+
+
+const AUCTION_ITEMS = [
+  {name:'صندوق ذهب', value:120, good:true},
+  {name:'صندوق فضة', value:60, good:true},
+  {name:'صندوق فخ', value:-40, good:false},
+  {name:'صندوق غامض', value:90, good:true},
+  {name:'صندوق فارغ', value:0, good:false},
+];
+const SPY_WORDS = ['بيتزا','مدرسة','مستشفى','مطار','سيرك','متحف','شاطئ','ملعب'];
+const IMPOSTER_PAIRS = [
+  {normal:'ما هي فاكهتك المفضلة؟', imposter:'ما هي خضارك المفضلة؟'},
+  {normal:'اذكر مكان تحب السفر إليه.', imposter:'اذكر مكان تحب زيارته في مدينتك.'},
+  {normal:'ما هو حيوانك المفضل؟', imposter:'ما هو حيوانك المخيف؟'},
+  {normal:'ما هو أفضل طعام حلو؟', imposter:'ما هو أفضل طعام مالح؟'},
+];
+
+function makeImposterState(players){
+  const pair = pick(IMPOSTER_PAIRS);
+  const imp = pick(players);
+  return { pair, imposter: imp, votes:{}, alive:[...players], phase:'answer' };
+}
+function makeSpyState(players){
+  const word = pick(SPY_WORDS);
+  const spy = pick(players);
+  return { word, spy, votes:{}, alive:[...players], phase:'reveal' };
+}
+function makeMafiaState(players){
+  const shuffled=[...players].sort(()=>Math.random()-0.5);
+  const mafia = shuffled[0];
+  const doctor = shuffled[1] || null;
+  const roles = {};
+  for (const p of players) roles[p] = p===mafia ? 'mafia' : (p===doctor ? 'doctor' : 'citizen');
+  return { roles, alive:[...players], phase:'night', votes:{}, night:{mafia:null,doctor:null}, round:1 };
+}
+function makeWoodleState(players){
+  const words=['apple','house','music','light','brain','smile','clock','dream'];
+  const answer = pick(words);
+  return { answer, turn:0, tries:Object.fromEntries(players.map(p=>[p,0])), maxTries:6, winner:null, lastHint:'Start guessing!' };
 }
 
 function tttWinner(board){ const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]; for(const [a,b,c] of lines) if(board[a]&&board[a]===board[b]&&board[a]===board[c]) return board[a]; if(board.every(Boolean)) return 'draw'; return null; }
@@ -569,6 +616,385 @@ module.exports = class Games {
     return interaction.update({ ...sortRender(session), allowedMentions:{parse:[]} });
   }
 
+
+  hideRender(session){
+    const s=session.state;
+    const alive=(s.alive||[]).map(userLabel).join(', ') || '—';
+    const picksCount = Object.keys(s.picks||{}).length;
+    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('🔢 اخفاء الارقام').setDescription(`الجولة: **${s.round}**\nالباقون: ${alive}\nاختاروا رقم سري (1-5). بعد اختيار الجميع المضيف يضغط Reveal.\nالاختيارات: **${picksCount}/${(s.alive||[]).length}**`);
+    const row=new ActionRowBuilder();
+    for(let n=1;n<=5;n++) row.addComponents(new ButtonBuilder().setCustomId(mkId('hide',session.sessionId,'pick',String(n))).setLabel(String(n)).setStyle(ButtonStyle.Secondary).setDisabled(session.status!=='active'));
+    const row2=new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(mkId('hide',session.sessionId,'reveal','x')).setLabel('Reveal').setStyle(ButtonStyle.Danger),
+      new ButtonBuilder().setCustomId(mkId('hide',session.sessionId,'cancel','x')).setLabel('Cancel').setStyle(ButtonStyle.Secondary),
+    );
+    return {embeds:[embed], components:[row,row2]};
+  }
+  async handleHide(interaction, session, extra){
+    const action = String(interaction.customId.split(':')[3]);
+    const s=session.state;
+    if(action==='cancel') return this.cancel(interaction, session);
+    if(action==='pick'){
+      if(!s.alive.includes(interaction.user.id)) return interaction.reply({content:'أنت خارج اللعبة.', flags:EPH});
+      s.picks[interaction.user.id]=Number(extra[0]);
+      this.engine.put(session);
+      await interaction.reply({content:`تم اختيار رقمك سراً: **${extra[0]}**`, flags:EPH}).catch(()=>{});
+      if (Object.keys(s.picks).length >= s.alive.length) {
+        await this._resolveHide(session);
+      } else {
+        await this.editSessionMessage(session, this.hideRender(session)).catch(()=>{});
+      }
+      return;
+    }
+    if(action==='reveal'){
+      if(interaction.user.id!==session.ownerId) return interaction.reply({content:'فقط المضيف.', flags:EPH});
+      await interaction.deferUpdate().catch(()=>{});
+      await this._resolveHide(session);
+      return;
+    }
+  }
+  async _resolveHide(session){
+    const s=session.state;
+    const danger = 1 + Math.floor(Math.random()*5);
+    const eliminated=[];
+    for(const uid of [...s.alive]){
+      if (Number(s.picks[uid]) === danger) { eliminated.push(uid); s.alive = s.alive.filter(x=>x!==uid); }
+    }
+    s.picks={}; s.round += 1; s.danger=danger;
+    if (s.alive.length <= 1){
+      session.status='ended';
+      const winnerId = s.alive[0] || null;
+      for(const p of session.players) this.engine.markPlayed(session,p,p===winnerId?'win':'loss');
+      if (winnerId) await this.engine.rewardOnce(session,winnerId,GAMES.hide.rewards.win,'hide-win');
+      this.engine.delete(session);
+      const text = `الرقم الخطر كان **${danger}**.\nخرج: ${eliminated.map(userLabel).join(', ')||'لا أحد'}\n\n🏆 الفائز: ${winnerId?userLabel(winnerId):'لا يوجد'}`;
+      await this.editSessionMessage(session, endPayload(session,text)).catch(()=>{});
+      return;
+    }
+    this.engine.put(session);
+    const text = `الرقم الخطر كان **${danger}**.\nخرج: ${eliminated.map(userLabel).join(', ')||'لا أحد'}\nالباقون: ${s.alive.map(userLabel).join(', ')}`;
+    await this.editSessionMessage(session, { ...this.hideRender(session), content:text, allowedMentions:{parse:[]} }).catch(()=>{});
+  }
+
+  chairsRender(session){
+    const s=session.state;
+    const alive=(s.alive||[]).map(userLabel).join(', ')||'—';
+    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('🪑 الكراسي الموسيقية').setDescription(`الجولة: **${s.round}**\nالباقون: ${alive}\nالكراسي المتاحة: **${Math.max(0,s.seats - (s.taken||[]).length)}**\nاضغط Sit بسرعة!`);
+    const row=new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(mkId('chairs',session.sessionId,'sit','x')).setLabel('Sit 🪑').setStyle(ButtonStyle.Success).setDisabled(session.status!=='active'),
+      new ButtonBuilder().setCustomId(mkId('chairs',session.sessionId,'cancel','x')).setLabel('Cancel').setStyle(ButtonStyle.Secondary)
+    );
+    return {embeds:[embed],components:[row]};
+  }
+  async handleChairs(interaction, session, extra){
+    const action = String(interaction.customId.split(':')[3]);
+    const s=session.state;
+    if(action==='cancel') return this.cancel(interaction, session);
+    if(action!=='sit') return;
+    if(!s.alive.includes(interaction.user.id)) return interaction.reply({content:'أنت خارج اللعبة.', flags:EPH});
+    if(s.taken.includes(interaction.user.id)) return interaction.reply({content:'أنت جالس بالفعل.', flags:EPH});
+    if(s.taken.length >= s.seats) return interaction.reply({content:'لا يوجد كراسي متبقية!', flags:EPH});
+    s.taken.push(interaction.user.id);
+    this.engine.put(session);
+    if (s.taken.length >= s.seats) {
+      // eliminate those not seated
+      const losers = s.alive.filter(id=>!s.taken.includes(id));
+      s.alive = s.alive.filter(id=>s.taken.includes(id));
+      s.taken = [];
+      s.round += 1;
+      s.seats = Math.max(1, s.alive.length - 1);
+      if (s.alive.length <= 1) {
+        session.status='ended';
+        const winnerId=s.alive[0]||null;
+        for(const p of session.players) this.engine.markPlayed(session,p,p===winnerId?'win':'loss');
+        if(winnerId) await this.engine.rewardOnce(session,winnerId,GAMES.chairs.rewards.win,'chairs-win');
+        this.engine.delete(session);
+        return interaction.update(endPayload(session, `خرج: ${losers.map(userLabel).join(', ')||'—'}\n\n🏆 الفائز: ${winnerId?userLabel(winnerId):'لا أحد'}`));
+      }
+      this.engine.put(session);
+      return interaction.update({ ...this.chairsRender(session), content:`خرج: ${losers.map(userLabel).join(', ')||'—'}`, allowedMentions:{parse:[]} });
+    }
+    return interaction.update({ ...this.chairsRender(session), allowedMentions:{parse:[]} });
+  }
+
+  imposterRender(session){
+    const s=session.state;
+    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('🕵️ المحتال').setDescription(`اللاعبون: ${s.alive.map(userLabel).join(', ')}\n\nكل لاعب يضغط "سؤالي" ليشوف سؤاله سراً.\nبعدها ناقشوا وصوتوا على المحتال.`);
+    const row=new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(mkId('imposter',session.sessionId,'myq','x')).setLabel('سؤالي').setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(mkId('imposter',session.sessionId,'revealvote','x')).setLabel('بدء التصويت').setStyle(ButtonStyle.Danger),
+    );
+    return {embeds:[embed], components:[row]};
+  }
+  imposterVoteRender(session){
+    const s=session.state;
+    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('🕵️ التصويت - المحتال').setDescription(`صوتوا على من تعتقدون أنه المحتال.\nالأحياء: ${s.alive.map(userLabel).join(', ')}`);
+    const rows=[]; let row=new ActionRowBuilder();
+    for(const uid of s.alive){
+      if(row.components.length>=5){ rows.push(row); row=new ActionRowBuilder(); }
+      row.addComponents(new ButtonBuilder().setCustomId(mkId('imposter',session.sessionId,'vote',uid)).setLabel('صوت').setStyle(ButtonStyle.Secondary));
+    }
+    // labels need to be unique-ish; easier show user IDs via mention in description and generic vote buttons? We'll encode index
+    rows.length=0; row=new ActionRowBuilder();
+    s.alive.forEach((uid, idx)=>{
+      if(row.components.length>=5){ rows.push(row); row=new ActionRowBuilder(); }
+      row.addComponents(new ButtonBuilder().setCustomId(mkId('imposter',session.sessionId,'vote',String(idx))).setLabel(`صوت ${idx+1}`).setStyle(ButtonStyle.Secondary));
+    });
+    if(row.components.length) rows.push(row);
+    const list = s.alive.map((u,i)=>`${i+1}. ${userLabel(u)}`).join('\n');
+    embed.setDescription(`صوتوا على المحتال:\n${list}`);
+    return {embeds:[embed], components:rows.slice(0,5)};
+  }
+  async handleImposter(interaction, session, extra){
+    const action = String(interaction.customId.split(':')[3]);
+    const s=session.state;
+    if(action==='myq'){
+      if(!s.alive.includes(interaction.user.id)) return interaction.reply({content:'لست في اللعبة.', flags:EPH});
+      const q = interaction.user.id===s.imposter ? s.pair.imposter : s.pair.normal;
+      return interaction.reply({content:`سؤالك: **${q}**`, flags:EPH});
+    }
+    if(action==='revealvote'){
+      if(interaction.user.id!==session.ownerId) return interaction.reply({content:'فقط المضيف.', flags:EPH});
+      s.phase='vote'; s.votes={}; this.engine.put(session);
+      return interaction.update({...this.imposterVoteRender(session), allowedMentions:{parse:[]}});
+    }
+    if(action==='vote'){
+      if(!s.alive.includes(interaction.user.id)) return interaction.reply({content:'لست في اللعبة.', flags:EPH});
+      const idx = Number(extra[0]);
+      const target = s.alive[idx];
+      if(!target) return interaction.reply({content:'اختيار غير صالح.', flags:EPH});
+      s.votes[interaction.user.id]=target;
+      this.engine.put(session);
+      await interaction.reply({content:`صوتك سجّل.`, flags:EPH}).catch(()=>{});
+      if(Object.keys(s.votes).length >= s.alive.length){
+        await this._resolveImposterVote(session);
+      }
+      return;
+    }
+  }
+  async _resolveImposterVote(session){
+    const s=session.state;
+    const counts={};
+    for(const v of Object.values(s.votes)) counts[v]=(counts[v]||0)+1;
+    let eliminated=null, max=-1;
+    for(const [uid,c] of Object.entries(counts)){ if(c>max){max=c; eliminated=uid;} }
+    session.status='ended';
+    const impCaught = eliminated === s.imposter;
+    const winnerTeam = impCaught ? s.alive.filter(id=>id!==s.imposter) : [s.imposter];
+    for(const p of session.players) this.engine.markPlayed(session,p,winnerTeam.includes(p)?'win':'loss');
+    for(const p of winnerTeam) await this.engine.rewardOnce(session,p,GAMES.imposter.rewards.win,'imposter-win');
+    this.engine.delete(session);
+    const text = `تم إقصاء: ${eliminated?userLabel(eliminated):'لا أحد'}\nالمحتال كان: ${userLabel(s.imposter)}\n\n${impCaught?'🎉 اللاعبين فازوا!':'😈 المحتال فاز!'}`;
+    await this.editSessionMessage(session, endPayload(session,text)).catch(()=>{});
+  }
+
+  spyRender(session){
+    const s=session.state;
+    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('🕵️ الجاسوس').setDescription(`اللاعبون: ${s.alive.map(userLabel).join(', ')}\n\nكل لاعب يضغط "كلمتي" ليشوف الكلمة سراً (الجاسوس لن يرى الكلمة).\nبعدها ناقشوا وصوتوا.`);
+    const row=new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(mkId('spy',session.sessionId,'myq','x')).setLabel('كلمتي').setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(mkId('spy',session.sessionId,'revealvote','x')).setLabel('بدء التصويت').setStyle(ButtonStyle.Danger),
+    );
+    return {embeds:[embed], components:[row]};
+  }
+  spyVoteRender(session){
+    const s=session.state;
+    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('🕵️ التصويت - الجاسوس');
+    const rows=[]; let row=new ActionRowBuilder();
+    const list = s.alive.map((u,i)=>`${i+1}. ${userLabel(u)}`).join('\n');
+    embed.setDescription(`صوتوا على الجاسوس:\n${list}`);
+    s.alive.forEach((uid, idx)=>{
+      if(row.components.length>=5){ rows.push(row); row=new ActionRowBuilder(); }
+      row.addComponents(new ButtonBuilder().setCustomId(mkId('spy',session.sessionId,'vote',String(idx))).setLabel(`صوت ${idx+1}`).setStyle(ButtonStyle.Secondary));
+    });
+    if(row.components.length) rows.push(row);
+    return {embeds:[embed], components:rows.slice(0,5)};
+  }
+  async handleSpy(interaction, session, extra){
+    const action = String(interaction.customId.split(':')[3]);
+    const s=session.state;
+    if(action==='myq'){
+      if(!s.alive.includes(interaction.user.id)) return interaction.reply({content:'لست في اللعبة.', flags:EPH});
+      if(interaction.user.id===s.spy) return interaction.reply({content:'أنت الجاسوس! حاول تعرف الكلمة من النقاش.', flags:EPH});
+      return interaction.reply({content:`الكلمة: **${s.word}**`, flags:EPH});
+    }
+    if(action==='revealvote'){
+      if(interaction.user.id!==session.ownerId) return interaction.reply({content:'فقط المضيف.', flags:EPH});
+      s.phase='vote'; s.votes={}; this.engine.put(session);
+      return interaction.update({...this.spyVoteRender(session), allowedMentions:{parse:[]}});
+    }
+    if(action==='vote'){
+      if(!s.alive.includes(interaction.user.id)) return interaction.reply({content:'لست في اللعبة.', flags:EPH});
+      const idx = Number(extra[0]); const target=s.alive[idx];
+      if(!target) return interaction.reply({content:'اختيار غير صالح.', flags:EPH});
+      s.votes[interaction.user.id]=target; this.engine.put(session);
+      await interaction.reply({content:'صوتك سجّل.', flags:EPH}).catch(()=>{});
+      if(Object.keys(s.votes).length >= s.alive.length){ await this._resolveSpyVote(session); }
+      return;
+    }
+  }
+  async _resolveSpyVote(session){
+    const s=session.state; const counts={};
+    for(const v of Object.values(s.votes)) counts[v]=(counts[v]||0)+1;
+    let eliminated=null,max=-1; for(const [uid,c] of Object.entries(counts)){ if(c>max){max=c; eliminated=uid;} }
+    session.status='ended'; const spyCaught = eliminated===s.spy;
+    const winners = spyCaught ? s.alive.filter(id=>id!==s.spy) : [s.spy];
+    for(const p of session.players) this.engine.markPlayed(session,p,winners.includes(p)?'win':'loss');
+    for(const p of winners) await this.engine.rewardOnce(session,p,GAMES.spy.rewards.win,'spy-win');
+    this.engine.delete(session);
+    const text=`تم إقصاء: ${eliminated?userLabel(eliminated):'لا أحد'}\nالجاسوس كان: ${userLabel(s.spy)}\nالكلمة: **${s.word}**\n\n${spyCaught?'🎉 اللاعبين فازوا!':'😈 الجاسوس فاز!'}`;
+    await this.editSessionMessage(session,endPayload(session,text)).catch(()=>{});
+  }
+
+  auctionRender(session){
+    const s=session.state;
+    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('📦 المزاد').setDescription(`الصندوق: **${s.item.name}**\nأعلى مزايدة: **${s.highest ?? 0}** ${s.highestBy?`بواسطة ${userLabel(s.highestBy)}`:''}\n\nزايد أو انسحب.`);
+    const row=new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(mkId('auction',session.sessionId,'bid','10')).setLabel('+10').setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(mkId('auction',session.sessionId,'bid','50')).setLabel('+50').setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(mkId('auction',session.sessionId,'pass','x')).setLabel('انسحاب').setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(mkId('auction',session.sessionId,'end','x')).setLabel('إنهاء المزاد').setStyle(ButtonStyle.Danger),
+    );
+    return {embeds:[embed],components:[row]};
+  }
+  async handleAuction(interaction, session, extra){
+    const action=String(interaction.customId.split(':')[3]);
+    const s=session.state;
+    if(action==='bid'){
+      const inc=Number(extra[0]);
+      const next=(Number(s.highest)||0)+inc;
+      const bal=this.app.coins.balance(session.guildId, interaction.user.id);
+      if(bal < next) return interaction.reply({content:`رصيدك لا يكفي. رصيدك: ${bal}`, flags:EPH});
+      s.highest=next; s.highestBy=interaction.user.id; this.engine.put(session);
+      return interaction.update({...this.auctionRender(session), allowedMentions:{parse:[]}});
+    }
+    if(action==='pass'){
+      return interaction.reply({content:'انسحبت من هذه الجولة.', flags:EPH});
+    }
+    if(action==='end'){
+      if(interaction.user.id!==session.ownerId) return interaction.reply({content:'فقط المضيف يمكنه إنهاء المزاد.', flags:EPH});
+      session.status='ended';
+      let text=`الصندوق كان: **${s.item.name}**\n`;
+      if(s.highestBy && s.highest>0){
+        this.app.coins.remove(session.guildId, s.highestBy, s.highest);
+        const payout = s.item.good ? (s.item.value) : 0;
+        if(payout>0) this.app.coins.add(session.guildId, s.highestBy, payout);
+        const net = payout - s.highest;
+        this.engine.markPlayed(session, s.highestBy, net>=0?'win':'loss');
+        text += `الفائز بالمزاد: ${userLabel(s.highestBy)} دفع **${s.highest}** coins\nنتيجة الصندوق: ${s.item.good?`كنز +${payout}`:`فخ (${s.item.value})`} coins\nالصافي: **${net}**`;
+      } else {
+        text += 'لا يوجد مزايدات.';
+      }
+      this.engine.delete(session);
+      return interaction.update(endPayload(session,text));
+    }
+  }
+
+  mafiaRender(session){
+    const s=session.state;
+    const alive=s.alive.map(userLabel).join(', ');
+    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('🔪 مافيا').setDescription(`الجولة: **${s.round}**\nالأحياء: ${alive}\nالمرحلة: **${s.phase}**\n\nكل لاعب يضغط "دوري" للحصول على إجراء سري (مافيا/طبيب/تصويت).`);
+    const row=new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(mkId('mafia',session.sessionId,'role','x')).setLabel('دوري').setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(mkId('mafia',session.sessionId,'resolve','x')).setLabel('تنفيذ الجولة').setStyle(ButtonStyle.Danger),
+    );
+    return {embeds:[embed],components:[row]};
+  }
+  async handleMafia(interaction, session, extra){
+    const action=String(interaction.customId.split(':')[3]);
+    const s=session.state;
+    if(action==='role'){
+      if(!s.alive.includes(interaction.user.id)) return interaction.reply({content:'أنت خارج اللعبة.', flags:EPH});
+      const role=s.roles[interaction.user.id] || 'citizen';
+      const rows=[]; let row=new ActionRowBuilder();
+      s.alive.filter(id=>id!==interaction.user.id).forEach((uid,idx)=>{
+        if(row.components.length>=5){rows.push(row); row=new ActionRowBuilder();}
+        const label = role==='mafia'?`قتل ${idx+1}`: role==='doctor'?`حماية ${idx+1}`:`تصويت ${idx+1}`;
+        row.addComponents(new ButtonBuilder().setCustomId(mkId('mafia',session.sessionId,'act',`${role}:${uid}`)).setLabel(label).setStyle(ButtonStyle.Secondary));
+      });
+      if(row.components.length) rows.push(row);
+      const list=s.alive.filter(id=>id!==interaction.user.id).map((u,i)=>`${i+1}. ${userLabel(u)}`).join('\n');
+      const roleName = role==='mafia'?'مافيا 🔪':role==='doctor'?'طبيب 🩺':'مواطن 👤';
+      return interaction.reply({content:`دورك: **${roleName}**\nاختر هدفك:\n${list}`, components:rows.slice(0,5), flags:EPH});
+    }
+    if(action==='act'){
+      const [role,target]=String(extra[0]||'').split(':');
+      if(!target || !s.alive.includes(target)) return interaction.reply({content:'هدف غير صالح.', flags:EPH});
+      if(role==='mafia' && s.roles[interaction.user.id]==='mafia') s.night.mafia=target;
+      else if(role==='doctor' && s.roles[interaction.user.id]==='doctor') s.night.doctor=target;
+      else s.votes[interaction.user.id]=target;
+      this.engine.put(session);
+      return interaction.reply({content:'تم تسجيل اختيارك.', flags:EPH});
+    }
+    if(action==='resolve'){
+      if(interaction.user.id!==session.ownerId) return interaction.reply({content:'فقط المضيف.', flags:EPH});
+      const killed = s.night.mafia && s.night.mafia !== s.night.doctor ? s.night.mafia : null;
+      if(killed) s.alive = s.alive.filter(id=>id!==killed);
+      // vote elimination
+      const counts={}; for(const v of Object.values(s.votes)) counts[v]=(counts[v]||0)+1;
+      let voted=null,max=-1; for(const [uid,c] of Object.entries(counts)){ if(c>max){max=c; voted=uid;} }
+      if(voted && s.alive.includes(voted)) s.alive=s.alive.filter(id=>id!==voted);
+      s.votes={}; s.night={mafia:null,doctor:null}; s.round+=1;
+      const mafiaAlive = s.alive.filter(id=>s.roles[id]==='mafia');
+      const townAlive = s.alive.filter(id=>s.roles[id]!=='mafia');
+      let endText=null;
+      if(mafiaAlive.length===0){ endText=`🎉 المواطنين فازوا!`; }
+      else if(mafiaAlive.length>=townAlive.length){ endText=`😈 المافيا فازت!`; }
+      if(endText){
+        session.status='ended';
+        const winners = mafiaAlive.length===0 ? townAlive : mafiaAlive;
+        for(const p of session.players) this.engine.markPlayed(session,p,winners.includes(p)?'win':'loss');
+        for(const p of winners) await this.engine.rewardOnce(session,p,GAMES.mafia.rewards.win,'mafia-win');
+        this.engine.delete(session);
+        return interaction.update(endPayload(session, `${killed?`تم قتل: ${userLabel(killed)}\n`:''}${voted?`تم إقصاء بالتصويت: ${userLabel(voted)}\n`:''}\n${endText}`));
+      }
+      this.engine.put(session);
+      return interaction.update({ ...this.mafiaRender(session), content:`${killed?`تم قتل: ${userLabel(killed)}.`:'لم يمت أحد.'} ${voted?`تم إقصاء بالتصويت: ${userLabel(voted)}.`:''}`, allowedMentions:{parse:[]} });
+    }
+  }
+
+  woodleRender(session){
+    const s=session.state;
+    const turnUser=session.players[s.turn % session.players.length];
+    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('🔤 ووردل').setDescription(`خمن كلمة من 5 حروف (بالإنجليزية).\nالدور: ${userLabel(turnUser)}\nآخر تلميح: **${s.lastHint}**\nاكتب الكلمة في الشات (بدون بادئة).`);
+    const row=new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(mkId('woodle',session.sessionId,'giveup','x')).setLabel('استسلام').setStyle(ButtonStyle.Danger)
+    );
+    return {embeds:[embed],components:[row]};
+  }
+  async handleWoodle(interaction, session, extra){
+    const action=String(interaction.customId.split(':')[3]);
+    if(action==='giveup'){
+      session.status='ended'; this.engine.delete(session);
+      return interaction.update(endPayload(session, `انتهت اللعبة. الكلمة كانت: **${session.state.answer}**`));
+    }
+  }
+
+  async startEvent(message, rest){
+    // run 3 quick solo rounds (math) and tally
+    const rounds = 3;
+    const score = {};
+    await message.reply({content:`🎉 فعالية بدأت! ${rounds} جولات رياضيات سريعة. اكتب الإجابة في الشات.`, allowedMentions:{parse:[]}});
+    for(let i=1;i<=rounds;i++){
+      const q = makeMathQuestion('easy');
+      await message.channel.send({content:`جولة ${i}/${rounds}: **${q.prompt}** (20s)`});
+      const answer = String(q.answer);
+      const collected = await message.channel.awaitMessages({ filter:(m)=>!m.author.bot && norm(m.content)===norm(answer), max:1, time:20000 }).catch(()=>null);
+      const winner = collected?.first?.() || (collected && collected.first ? collected.first() : null);
+      const msg = winner;
+      if (msg && msg.author) {
+        score[msg.author.id] = (score[msg.author.id]||0) + 1;
+        this.app.coins.add(message.guildId, msg.author.id, 15);
+        await message.channel.send({content:`✅ ${msg.author} أجاب صح! (+15 coins)`});
+      } else {
+        await message.channel.send({content:`⏰ الوقت انتهى. الإجابة: **${answer}**`});
+      }
+    }
+    const entries = Object.entries(score).sort((a,b)=>b[1]-a[1]);
+    if(!entries.length) return message.channel.send({content:'فعالية انتهت بدون فائزين.'});
+    const lines = entries.map(([id,pts],i)=>`**${i+1}.** <@${id}> — ${pts} نقاط`).join('\n');
+    await message.channel.send({content:`🏁 نتائج الفعالية:\n${lines}`});
+  }
   async handleSingle(interaction, session, extra){
     if(interaction.user.id!==session.players[0]) return interaction.reply({content:'??? ?????? ????? ???? ???? ???.', flags:EPH});
     let correct=false;
@@ -584,23 +1010,51 @@ module.exports = class Games {
   }
 
   async handleMessage(message){
-    // find active text-answer session in same channel by same user
     const all = this.engine.sessions;
     for (const session of all.values()) {
       if (session.guildId !== message.guildId) continue;
       if (session.channelId !== message.channelId) continue;
       if (session.status !== 'active') continue;
-      if (session.state?.kind !== 'text') continue;
-      if (session.players[0] !== message.author.id) continue;
-      const answer = String(session.state.answer || '');
-      if (norm(message.content) !== norm(answer)) continue;
-      session.status='ended';
-      this.engine.markPlayed(session, session.players[0], 'win');
-      const r = await this.engine.rewardOnce(session, session.players[0], rewardFor(session.game, session.state.difficulty), `${session.game}-win`);
-      this.engine.delete(session);
-      await message.reply({ content:`? ???? ????! ??????? ?????: **${answer}**${r.granted?` (+${r.granted} coins)`:''}`, allowedMentions:{parse:[]} }).catch(()=>{});
-      await this.editSessionMessage(session, endPayload(session, `${userLabel(session.players[0])} ???? ??: **${answer}**${r.granted?` (+${r.granted} coins)`:''}`)).catch(()=>{});
-      return true;
+      // fast/text solo
+      if (session.state?.kind === 'text') {
+        if (session.players[0] !== message.author.id) continue;
+        const answer = String(session.state.answer || '');
+        if (norm(message.content) !== norm(answer)) continue;
+        session.status='ended';
+        this.engine.markPlayed(session, session.players[0], 'win');
+        const r = await this.engine.rewardOnce(session, session.players[0], rewardFor(session.game, session.state.difficulty), `${session.game}-win`);
+        this.engine.delete(session);
+        await message.reply({ content:`? ????? ?????! **${answer}**${r.granted?` (+${r.granted} coins)`:''}`, allowedMentions:{parse:[]} }).catch(()=>{});
+        await this.editSessionMessage(session, endPayload(session, `${userLabel(session.players[0])} ???? ??: **${answer}**${r.granted?` (+${r.granted} coins)`:''}`)).catch(()=>{});
+        return true;
+      }
+      // woodle group
+      if (session.game === 'woodle') {
+        if (!session.players.includes(message.author.id)) continue;
+        const turnUser = session.players[session.state.turn % session.players.length];
+        if (message.author.id !== turnUser) continue;
+        const guess = String(message.content||'').trim().toLowerCase();
+        if (!/^[a-z]{5}$/.test(guess)) continue;
+        session.state.tries[turnUser] = (session.state.tries[turnUser]||0)+1;
+        const ans = String(session.state.answer).toLowerCase();
+        let hint='';
+        for(let i=0;i<5;i++){ if(guess[i]===ans[i]) hint+='??'; else if(ans.includes(guess[i])) hint+='??'; else hint+='?'; }
+        if (guess === ans) {
+          session.status='ended';
+          for(const p of session.players) this.engine.markPlayed(session,p,p===turnUser?'win':'loss');
+          const r = await this.engine.rewardOnce(session, turnUser, GAMES.woodle.rewards.win, 'woodle-win');
+          this.engine.delete(session);
+          await message.reply({content:`${hint}\n? ${userLabel(turnUser)} ???? ??????! **${ans}**${r.granted?` (+${r.granted} coins)`:''}`, allowedMentions:{parse:[]} }).catch(()=>{});
+          await this.editSessionMessage(session, endPayload(session, `${userLabel(turnUser)} ???! ??????: **${ans}**`)).catch(()=>{});
+          return true;
+        }
+        session.state.lastHint = `${guess.toUpperCase()}  ${hint}`;
+        session.state.turn = (session.state.turn + 1) % session.players.length;
+        this.engine.put(session);
+        await message.reply({content:`${hint} (${guess.toUpperCase()})`, allowedMentions:{parse:[]} }).catch(()=>{});
+        await this.editSessionMessage(session, this.woodleRender(session)).catch(()=>{});
+        return true;
+      }
     }
     return false;
   }
