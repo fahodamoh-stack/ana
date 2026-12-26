@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { Client, GatewayIntentBits, Events, SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
+const { Client, GatewayIntentBits, Events, SlashCommandBuilder, EmbedBuilder, MessageFlags, Partials } = require('discord.js');
 const { createApp } = require('./src/app');
 
 const EPH = MessageFlags.Ephemeral;
@@ -89,7 +89,7 @@ async function main() {
   const token = process.env.DISCORD_TOKEN;
   if (!token) throw new Error('Missing DISCORD_TOKEN');
 
-  const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+  const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent], partials: [Partials.Channel] });
   const app = createApp({ client, config, rootDir: __dirname });
 
   client.once(Events.ClientReady, async () => {
@@ -112,6 +112,80 @@ async function main() {
         const body = { content: 'Error.', flags: EPH };
         if (interaction.deferred || interaction.replied) await interaction.followUp(body); else await interaction.reply(body);
       } catch (_) {}
+    }
+  });
+
+  client.on(Events.MessageCreate, async (message) => {
+    try {
+      if (!message.guild || message.author.bot) return;
+      const prefix = config.prefix || '!';
+      const raw = String(message.content || '').trim();
+      if (!raw.startsWith(prefix)) {
+        if (app.games?.handleMessage) await app.games.handleMessage(message);
+        return;
+      }
+      const body = raw.slice(prefix.length).trim();
+      const name = body.split(/\s+/)[0]?.toLowerCase();
+      const rest = body.slice(name?.length || 0).trim();
+      const alias = {
+        'help':'help','مساعدة':'help',
+        'نقاطي':'points','points':'points',
+        'leaderboard':'leaderboard','المتصدرين':'leaderboard',
+        'resetpoints':'resetpoints',
+        'اسرع':'fast','fast':'fast',
+        'صح-خطأ':'tf','صح':'tf','tf':'tf',
+        'ايموجي':'emoji','emoji':'emoji',
+        'رتب':'scramble','scramble':'scramble',
+        'فكك':'decode','decode':'decode',
+        'شعارات':'logos','logos':'logos',
+        'الفراغ':'missing','missing':'missing',
+        'اعلام':'flag','flags':'flag','flag':'flag',
+        'الذاكرة':'memory','memory':'memory',
+        'رتب-الارقام':'sort','sort':'sort',
+        'رياضيات':'math','math':'math',
+        'عكس':'reverse','reverse':'reverse',
+        'عواصم':'capital','capital':'capital',
+        'متتالية':'sequence','sequence':'sequence',
+        'من-هو':'who','who':'who',
+        'روليت':'roulette','roulette':'roulette',
+        'mafia':'mafia','مافيا':'mafia',
+        'auction':'auction','مزاد':'auction',
+        'bomb':'bomb','قنبلة':'bomb',
+        'chairs':'chairs','كراسي':'chairs',
+        'guess-number':'gnum','خمن-الرقم':'gnum',
+        'hide':'hide','اخفاء':'hide',
+        'imposter':'imposter','محتال':'imposter',
+        'rps':'rps',
+        'spy':'spy','جاسوس':'spy',
+        'woodle':'woodle','ووردل':'woodle',
+        'xo':'ttt','ttt':'ttt',
+        'فعالية':'event','event':'event',
+        'games':'menu','قائمة':'menu'
+      };
+      const cmd = alias[name];
+      if (!cmd) return;
+      if (cmd === 'help') {
+        return message.reply({ content: 'أوامر الألعاب:\n!اسرع !صح-خطأ !ايموجي !رتب !فكك !شعارات !الفراغ !اعلام !الذاكرة !رتب-الارقام !رياضيات !عكس !عواصم !متتالية !من-هو\nجماعية: !روليت !bomb !guess-number !xo !rps\nعام: !نقاطي !leaderboard !resetpoints !help', allowedMentions:{parse:[]} });
+      }
+      if (cmd === 'points') {
+        const stats = app.store.getPath(`games.stats.${message.guildId}.${message.author.id}`, {}) || {};
+        return message.reply({ content: `نقاطك: ألعاب ${stats.gamesPlayed||0} | فوز ${stats.wins||0} | خسارة ${stats.losses||0} | تعادل ${stats.draws||0} | كوينز ${stats.coinsEarned||0}`, allowedMentions:{parse:[]} });
+      }
+      if (cmd === 'leaderboard') {
+        const guildStats = app.store.getPath(`games.stats.${message.guildId}`, {}) || {};
+        const top = Object.entries(guildStats).map(([userId,s])=>({userId,wins:Number(s?.wins)||0,coins:Number(s?.coinsEarned)||0})).sort((a,b)=>b.wins-a.wins||b.coins-a.coins).slice(0,10);
+        return message.reply({ content: top.length ? top.map((x,i)=>`${i+1}. <@${x.userId}> — ${x.wins} فوز (${x.coins} coins)`).join('\n') : 'لا يوجد بيانات.', allowedMentions:{parse:[]} });
+      }
+      if (cmd === 'resetpoints') {
+        if (!message.member?.permissions?.has('Administrator')) return message.reply({ content:'Admins only.', allowedMentions:{parse:[]} });
+        const target = message.mentions.users.first();
+        if (target) { app.store.deletePath(`games.stats.${message.guildId}.${target.id}`); return message.reply({ content:`تم تصفير نقاط ${target}.`, allowedMentions:{parse:[]} }); }
+        app.store.deletePath(`games.stats.${message.guildId}`);
+        return message.reply({ content:'تم تصفير نقاط السيرفر.', allowedMentions:{parse:[]} });
+      }
+      if (app.games?.handlePrefixCommand) return await app.games.handlePrefixCommand(message, cmd, rest);
+    } catch (err) {
+      console.error(err);
     }
   });
 
