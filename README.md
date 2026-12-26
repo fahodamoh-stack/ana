@@ -1,13 +1,59 @@
-# Glory PR
+# Glory PR (ANA)
 
-Separate Node.js Discord bot project for games (Glory-style structure).
+بوت ديسكورد ألعاب + نظام كوينز (Node.js / discord.js v14) — مشروع مستقل.
 
-## Setup
-1. `npm install`
-2. Copy `.env.example` to `.env` and set `DISCORD_TOKEN`.
-3. Set `guildId` in `config.json` (or leave `0`).
-4. `npm start`
+## التشغيل
 
-## Notes
-- This repo is separate from the main Glory bot.
-- Add game commands under `src/games/`.
+1. ثبت المتطلبات:
+   ```bash
+   npm install
+   ```
+2. انسخ `.env.example` إلى `.env` وضع:
+   ```env
+   DISCORD_TOKEN=...
+   ```
+3. عدّل `config.json` (guildId/prefix).
+4. شغّل:
+   ```bash
+   npm start
+   ```
+
+## المتطلبات
+
+- Node.js `>=22.13.0`
+- تفعيل **Message Content Intent** من Discord Developer Portal للأوامر النصية وألعاب الكتابة (`!اسرع`, `!woodle`, `!فعالية`).
+
+## الأوامر
+
+### عامة
+- `!help` — عرض الأوامر
+- `!نقاطي` — نقاطك/إحصائياتك
+- `!leaderboard` — المتصدرين
+- `!resetpoints` — تصفير نقاط (أدمن)
+
+### كوينز (Slash)
+- `/coins` `/daily` `/give` `/addcoins` `/removecoins`
+
+### ألعاب فردية
+`!اسرع` `!صح-خطأ` `!ايموجي` `!رتب` `!فكك` `!شعارات` `!الفراغ` `!اعلام` `!الذاكرة` `!رتب-الارقام` `!رياضيات` `!عكس` `!عواصم` `!متتالية` `!من-هو`
+
+### ألعاب جماعية
+`!روليت` `!mafia` `!auction` `!bomb` `!chairs` `!guess-number` `!hide` `!imposter` `!rps` `!spy` `!woodle` `!xo`
+
+### فعالية
+- `!فعالية` — جولات سريعة متتالية بنقاط
+
+## ملاحظات
+
+- بيانات اللاعبين/الكوينز محفوظة في `data/db.json` (JSON store مع نسخ احتياطي واسترجاع).
+- المكافآت لها حد يومي وحماية من التكرار لنفس الجلسة.
+- بعض الألعاب الاجتماعية (مافيا/جاسوس/المحتال/مزاد...) نسخة مبسطة قابلة للعب ويمكن تطويرها لاحقًا.
+
+## الاختبارات
+
+```bash
+npm run check
+npm test
+```
+
+`npm run check` يفحص syntax للملفات الرئيسية. `npm test` يشغل اختبارات منطق الألعاب الأساسية بدون الحاجة لتشغيل Discord.

@@ -246,10 +246,10 @@ function tttRender(session){ const {board,turn,marks}=session.state; const playe
 function rpsWinner(a,b){ if(a===b) return 'draw'; if((a==='rock'&&b==='scissors')||(a==='paper'&&b==='rock')||(a==='scissors'&&b==='paper')) return 'a'; return 'b'; }
 function rpsRender(session){ const {round,score,picks,bestOf}=session.state; const [p1,p2]=session.players; const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('حجر ورقة مقص').setDescription(`الجولة ${round}/${bestOf}\n${userLabel(p1)}: **${score[p1]||0}**\n${userLabel(p2)}: **${score[p2]||0}**\n\nالاختيارات: ${picks[p1]?'✅':'⏳'} / ${picks[p2]?'✅':'⏳'}`); const row=new ActionRowBuilder().addComponents(['rock','paper','scissors'].map(v=>new ButtonBuilder().setCustomId(mkId('rps',session.sessionId,'pick',v)).setLabel(v).setStyle(ButtonStyle.Secondary).setDisabled(session.status!=='active'))); return {embeds:[embed],components:[row]}; }
 function gnumMakeState(players,difficulty='easy'){ const max=difficulty==='hard'?100:difficulty==='medium'?50:20; return { difficulty, secret: 1 + Math.floor(Math.random()*max), max, turn:0, attempts:Object.fromEntries(players.map(p=>[p,0])), lastتلميح:'?? ???? ????? ???.', mode:'turns' }; }
-function gnumRender(session){ const s=session.state; const turnUser=session.players[s.turn % session.players.length]||session.players[0]; const lines=session.players.map(p=>`${userLabel(p)}: ${s.attempts[p]||0} محاولة`).join('\n'); const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('خمن الرقم').setDescription(`اختر رقم من **1-${s.max}**\nالدور: ${userLabel(turnUser)}\n${lines}\n\nتلميح: **${s.lastHint}**`); const row=new ActionRowBuilder(); const picks=[1, Math.ceil(s.max/4), Math.ceil(s.max/2), Math.ceil((s.max*3)/4), s.max].filter((v,i,a)=>a.indexOf(v)===i).slice(0,5); for(const v of picks) row.addComponents(new ButtonBuilder().setCustomId(mkId('gnum',session.sessionId,'guess',String(v))).setLabel(String(v)).setStyle(ButtonStyle.Secondary).setDisabled(session.status!=='active')); return { embeds:[embed], components:[row] }; }
+function gnumRender(session){ const s=session.state; const turnUser=session.players[s.turn % session.players.length]||session.players[0]; const lines=session.players.map(p=>`${userLabel(p)}: ${s.attempts[p]||0} محاولة`).join('\n'); const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('خمن الرقم').setDescription(`النطاق: **1-${s.max}**\nالدور: ${userLabel(turnUser)}\n${lines}\n\nتلميح: **${s.lastHint}**\n\nاكتب الرقم في الشات أو استخدم الأزرار.`); const row=new ActionRowBuilder(); const picks=[1, Math.ceil(s.max/4), Math.ceil(s.max/2), Math.ceil((s.max*3)/4), s.max].filter((v,i,a)=>a.indexOf(v)===i).slice(0,5); for(const v of picks) row.addComponents(new ButtonBuilder().setCustomId(mkId('gnum',session.sessionId,'guess',String(v))).setLabel(String(v)).setStyle(ButtonStyle.Secondary).setDisabled(session.status!=='active')); return { embeds:[embed], components:[row] }; }
 function singleRender(session){ const s=session.state; if(s.kind==='memory') return memoryRender(session); if(s.kind==='sort') return sortRender(session); const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle(GAMES[session.game].name).setDescription(`${s.prompt}\n\nالصعوبة: **${s.difficulty}**\nالوقت: 20 ثانية`); if(s.kind==='text'){ return {embeds:[embed], components:[]}; } if(s.kind==='tf'){ const row=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(mkId(session.game,session.sessionId,'ans','true')).setLabel('صح').setStyle(ButtonStyle.Success), new ButtonBuilder().setCustomId(mkId(session.game,session.sessionId,'ans','false')).setLabel('خطأ').setStyle(ButtonStyle.Danger)); return {embeds:[embed],components:[row]}; }
   const row=new ActionRowBuilder(); s.choices.forEach((v,i)=> row.addComponents(new ButtonBuilder().setCustomId(mkId(session.game,session.sessionId,'ans',String(i))).setLabel(String(v).slice(0,80)).setStyle(ButtonStyle.Primary).setDisabled(session.status!=='active'))); return {embeds:[embed],components:[row]}; }
-function memoryRender(session){ const s=session.state; const rows=[]; for(let r=0;r<2;r++){ const row=new ActionRowBuilder(); for(let c=0;c<4;c++){ const i=r*4+c; const card=s.cards[i]; const label = (card.open||card.done)? card.v : '❓'; row.addComponents(new ButtonBuilder().setCustomId(mkId('memory',session.sessionId,'flip',String(i))).setLabel(label).setStyle(card.done?ButtonStyle.Success:card.open?ButtonStyle.Primary:ButtonStyle.Secondary).setDisabled(session.status!=='active'||card.done||card.open)); } rows.push(row);} const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('الذاكرة').setDescription(`طابق الأزواج.\nالحركات: **${s.moves}** | المطابقات: **${s.matched}/${s.total}**`); return {embeds:[embed],components:rows}; }
+function memoryRender(session){ const s=session.state; const rows=[]; const cols=4; const total=s.cards.length; const rowCount=Math.ceil(total/cols); for(let r=0;r<rowCount;r++){ const row=new ActionRowBuilder(); for(let c=0;c<cols;c++){ const i=r*cols+c; if(i>=total) break; const card=s.cards[i]; const label = (card.open||card.done)? card.v : '?'; row.addComponents(new ButtonBuilder().setCustomId(mkId('memory',session.sessionId,'flip',String(i))).setLabel(label).setStyle(card.done?ButtonStyle.Success:card.open?ButtonStyle.Primary:ButtonStyle.Secondary).setDisabled(session.status!=='active'||card.done||card.open)); } rows.push(row);} const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('???????').setDescription(`???? ???????.\n???????: **${s.moves}** | ?????????: **${s.matched}/${s.total}**`); return {embeds:[embed],components:rows.slice(0,5)}; }
 function sortRender(session){ const s=session.state; const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('رتب الأرقام').setDescription(`رتب الأرقام من الأصغر للأكبر.\nاختيارك: ${s.picked.length? s.picked.join(' , ') : '—'}\nالمتبقي: ${s.nums.filter(n=>!s.picked.includes(n)).join(' , ')}`); const row=new ActionRowBuilder(); for(const n of s.nums){ row.addComponents(new ButtonBuilder().setCustomId(mkId('sort',session.sessionId,'pick',String(n))).setLabel(String(n)).setStyle(ButtonStyle.Secondary).setDisabled(session.status!=='active' || s.picked.includes(n))); } return {embeds:[embed],components:[row]}; }
 module.exports = class Games {
   constructor(app){ this.app=app; this.engine=new GameEngine(app); }
@@ -376,9 +376,18 @@ module.exports = class Games {
     return this._start(interaction, gameCode, opts, { interaction });
   }
 
+  findActiveByChannel(guildId, channelId){
+    for (const s of this.engine.sessions.values()) {
+      if (s.guildId===guildId && s.channelId===channelId && (s.status==='active' || s.status==='lobby')) return s;
+    }
+    return null;
+  }
+
   async _start(ctx, gameCode, opts={}, source={}){
     const game=GAMES[gameCode];
     if(!game) return ctx.reply({content:'لعبة غير معروفة.', ...(source.interaction?{flags:EPH}:{allowedMentions:{parse:[]}})});
+    const existing = this.findActiveByChannel(ctx.guildId, ctx.channelId);
+    if (existing) return ctx.reply({content:`يوجد لعبة نشطة بالفعل (${GAMES[existing.game]?.name || existing.game}). أنهها أولاً.`, ...(source.interaction?{flags:EPH}:{allowedMentions:{parse:[]}})});
     const session={ sessionId:sid(), game:game.code, guildId:ctx.guildId, channelId:ctx.channelId, messageId:null, ownerId:ctx.user.id, players:[ctx.user.id], maxاللاعبون:game.maxPlayers, minاللاعبون:game.minPlayers, status: game.minPlayers===1?'active':'lobby', state:null, createdAt:now(), updatedAt:now() };
 
     if (SINGLE.has(game.code)) {
@@ -415,14 +424,13 @@ module.exports = class Games {
       return false;
     }
     const session=this.engine.get(interaction.guildId, sessionId);
-    if(!session){ await interaction.reply({content:'??? ?????? ?????.', flags:EPH}).catch(()=>{}); return true; }
+    if(!session){ await interaction.reply({content:'هذه الجلسة انتهت.', flags:EPH}).catch(()=>{}); return true; }
     if(action==='join') return this.join(interaction,session);
     if(action==='start') return this.startFromLobby(interaction,session);
     if(action==='cancel') return this.cancel(interaction,session);
-    if(session.status!=='active'){ await interaction.reply({content:'?????? ??? ????.', flags:EPH}).catch(()=>{}); return true; }
+    if(session.status!=='active'){ await interaction.reply({content:'اللعبة غير نشطة.', flags:EPH}).catch(()=>{}); return true; }
     if(!session.players.includes(interaction.user.id)){
-      // allow spectators no
-      return interaction.reply({content:'??? ??? ??? ??? ??????.', flags:EPH}).catch(()=>{});
+      return interaction.reply({content:'أنت لست ضمن هذه اللعبة.', flags:EPH}).catch(()=>{});
     }
     if(game==='ttt') return this.handleTtt(interaction,session,extra);
     if(game==='rps') return this.handleRps(interaction,session,extra);
@@ -431,6 +439,13 @@ module.exports = class Games {
     if(game==='bomb') return this.handleBomb(interaction,session,extra);
     if(game==='memory') return this.handleMemory(interaction,session,extra);
     if(game==='sort') return this.handleSort(interaction,session,extra);
+    if(game==='hide') return this.handleHide(interaction,session,extra);
+    if(game==='chairs') return this.handleChairs(interaction,session,extra);
+    if(game==='imposter') return this.handleImposter(interaction,session,extra);
+    if(game==='spy') return this.handleSpy(interaction,session,extra);
+    if(game==='auction') return this.handleAuction(interaction,session,extra);
+    if(game==='mafia') return this.handleMafia(interaction,session,extra);
+    if(game==='woodle') return this.handleWoodle(interaction,session,extra);
     if(SINGLE.has(game)) return this.handleSingle(interaction,session,extra);
     return false;
   }
@@ -439,10 +454,16 @@ module.exports = class Games {
     const err=this.engine.canJoin(session, interaction.user.id);
     if(err) return interaction.reply({content:err, flags:EPH});
     session.players.push(interaction.user.id);
-    // re-init state for games that depend on player list
     if (session.game === 'gnum' || session.game === 'guessnumber') session.state = gnumMakeState(session.players, session.state?.difficulty||'easy');
     else if (session.game === 'roulette') session.state = { round:1, alive:[...session.players], eliminated:[] };
     else if (session.game === 'bomb') session.state = { holder: session.players[0], passes:0, maxPasses: 3 + Math.floor(Math.random()*5) };
+    else if (session.game === 'hide') session.state = { round:1, alive:[...session.players], picks:{}, danger:null };
+    else if (session.game === 'chairs') session.state = { round:1, alive:[...session.players], seats:Math.max(1, session.players.length-1), taken:[] };
+    else if (session.game === 'imposter') session.state = makeImposterState(session.players);
+    else if (session.game === 'spy') session.state = makeSpyState(session.players);
+    else if (session.game === 'auction') session.state = { round:1, item:pick(AUCTION_ITEMS), bids:{}, highest:null, highestBy:null };
+    else if (session.game === 'mafia') session.state = makeMafiaState(session.players);
+    else if (session.game === 'woodle') session.state = makeWoodleState(session.players);
     else if (GAMES[session.game]?.makeState) session.state = GAMES[session.game].makeState(session.players);
     session.updatedAt=now();
     this.engine.put(session);
@@ -450,8 +471,8 @@ module.exports = class Games {
   }
 
   async startFromLobby(interaction, session){
-    if(interaction.user.id!==session.ownerId) return interaction.reply({content:'??? ?????? ????? ?????.', flags:EPH});
-    if(session.players.length<session.minPlayers) return interaction.reply({content:`????? ${session.minPlayers} ?????? ??? ?????.`, flags:EPH});
+    if(interaction.user.id!==session.ownerId) return interaction.reply({content:'فقط المضيف يمكنه البدء.', flags:EPH});
+    if(session.players.length<session.minPlayers) return interaction.reply({content:`تحتاج ${session.minPlayers} لاعبين على الأقل.`, flags:EPH});
     session.status='active'; session.updatedAt=now(); this.engine.put(session);
     this.engine.schedule(session, SESSION_TTL_MS, async ()=>this.timeoutGame(session.guildId, session.sessionId));
     let payload;
@@ -460,31 +481,38 @@ module.exports = class Games {
     else if (session.game==='gnum') payload = gnumRender(session);
     else if (session.game==='roulette') payload = this.rouletteRender(session);
     else if (session.game==='bomb') payload = this.bombRender(session);
+    else if (session.game==='hide') payload = this.hideRender(session);
+    else if (session.game==='chairs') payload = this.chairsRender(session);
+    else if (session.game==='imposter') payload = this.imposterRender(session);
+    else if (session.game==='spy') payload = this.spyRender(session);
+    else if (session.game==='auction') payload = this.auctionRender(session);
+    else if (session.game==='mafia') payload = this.mafiaRender(session);
+    else if (session.game==='woodle') payload = this.woodleRender(session);
     else payload = lobbyRender(session);
     await interaction.update({...payload, allowedMentions:{parse:[]}});
   }
 
   async cancel(interaction, session){
-    if(interaction.user.id!==session.ownerId && !interaction.memberPermissions?.has?.('Administrator')) return interaction.reply({content:'??? ??????/???? ????? ???????.', flags:EPH});
+    if(interaction.user.id!==session.ownerId && !interaction.memberPermissions?.has?.('Administrator')) return interaction.reply({content:'فقط المضيف/أدمن يمكنه الإلغاء.', flags:EPH});
     this.engine.delete(session);
-    await interaction.update(endPayload(session,'?? ????? ??????.'));
+    await interaction.update(endPayload(session,'تم إلغاء اللعبة.'));
   }
 
-  async timeoutLobby(guildId,sessionId){ const session=this.engine.get(guildId,sessionId); if(!session||session.status!=='lobby') return; this.engine.delete(session); await this.editSessionMessage(session,endPayload(session,'????? ??? ??????.')).catch(()=>{}); }
-  async timeoutGame(guildId,sessionId){ const session=this.engine.get(guildId,sessionId); if(!session||session.status!=='active') return; session.status='ended'; this.engine.delete(session); await this.editSessionMessage(session,endPayload(session,'????? ??? ??????.')).catch(()=>{}); }
-  async timeoutSingle(guildId,sessionId){ const session=this.engine.get(guildId,sessionId); if(!session||session.status!=='active'||!SINGLE.has(session.game)) return; session.status='ended'; this.engine.markPlayed(session,session.players[0],'loss'); this.engine.delete(session); const ans = session.state?.answer ?? '?'; await this.editSessionMessage(session,endPayload(session,`????? ?????. ??????? ???????: **${ans}**`)).catch(()=>{}); }
+  async timeoutLobby(guildId,sessionId){ const session=this.engine.get(guildId,sessionId); if(!session||session.status!=='lobby') return; this.engine.delete(session); await this.editSessionMessage(session,endPayload(session,'انتهى وقت الانتظار في اللوبي.')).catch(()=>{}); }
+  async timeoutGame(guildId,sessionId){ const session=this.engine.get(guildId,sessionId); if(!session||session.status!=='active') return; session.status='ended'; this.engine.delete(session); await this.editSessionMessage(session,endPayload(session,'انتهى وقت اللعبة.')).catch(()=>{}); }
+  async timeoutSingle(guildId,sessionId){ const session=this.engine.get(guildId,sessionId); if(!session||session.status!=='active'||!SINGLE.has(session.game)) return; session.status='ended'; this.engine.markPlayed(session,session.players[0],'loss'); this.engine.delete(session); const ans = session.state?.answer ?? '—'; await this.editSessionMessage(session,endPayload(session,`انتهى الوقت. الإجابة الصحيحة: **${ans}**`)).catch(()=>{}); }
 
   async editSessionMessage(session,payload){ try{ const channel=await this.app.client.channels.fetch(session.channelId).catch(()=>null); if(!channel||!session.messageId) return null; const msg=await channel.messages.fetch(session.messageId).catch(()=>null); if(!msg) return null; return await msg.edit(payload);}catch(err){ warn('games','failed to edit game message',err); return null; } }
 
-  async handleTtt(interaction,session,extra){ const idx=Number(extra[0]); if(!Number.isInteger(idx)||idx<0||idx>8) return interaction.reply({content:'???? ??? ?????.', flags:EPH}); const turnUser=session.players[session.state.turn]; if(interaction.user.id!==turnUser) return interaction.reply({content:'??? ????.', flags:EPH}); if(session.state.board[idx]) return interaction.reply({content:'?????? ??????.', flags:EPH}); session.state.board[idx]=session.state.marks[turnUser]; session.state.turn=session.state.turn===0?1:0; const winnerMark=tttWinner(session.state.board); if(winnerMark){ session.status='ended'; const [p1,p2]=session.players; let text; if(winnerMark==='draw'){ this.engine.markPlayed(session,p1,'draw'); this.engine.markPlayed(session,p2,'draw'); await this.engine.rewardOnce(session,p1,GAMES.ttt.rewards.draw,'ttt-draw'); await this.engine.rewardOnce(session,p2,GAMES.ttt.rewards.draw,'ttt-draw'); text=`?????!`; } else { const winnerId=winnerMark==='X'?p1:p2; const loserId=winnerId===p1?p2:p1; this.engine.markPlayed(session,winnerId,'win'); this.engine.markPlayed(session,loserId,'loss'); const r=await this.engine.rewardOnce(session,winnerId,GAMES.ttt.rewards.win,'ttt-win'); text=`${userLabel(winnerId)} ???!${r.granted?` +${r.granted} coins.`:''}`; } this.engine.delete(session); return interaction.update(endPayload(session,text)); } this.engine.put(session); return interaction.update({...tttRender(session), allowedMentions:{parse:[]}}); }
+  async handleTtt(interaction,session,extra){ const idx=Number(extra[0]); if(!Number.isInteger(idx)||idx<0||idx>8) return interaction.reply({content:'حركة غير صحيحة.', flags:EPH}); const turnUser=session.players[session.state.turn]; if(interaction.user.id!==turnUser) return interaction.reply({content:'ليس دورك.', flags:EPH}); if(session.state.board[idx]) return interaction.reply({content:'الخانة مأخوذة.', flags:EPH}); session.state.board[idx]=session.state.marks[turnUser]; session.state.turn=session.state.turn===0?1:0; const winnerMark=tttWinner(session.state.board); if(winnerMark){ session.status='ended'; const [p1,p2]=session.players; let text; if(winnerMark==='draw'){ this.engine.markPlayed(session,p1,'draw'); this.engine.markPlayed(session,p2,'draw'); await this.engine.rewardOnce(session,p1,GAMES.ttt.rewards.draw,'ttt-draw'); await this.engine.rewardOnce(session,p2,GAMES.ttt.rewards.draw,'ttt-draw'); text=`تعادل!`; } else { const winnerId=winnerMark==='X'?p1:p2; const loserId=winnerId===p1?p2:p1; this.engine.markPlayed(session,winnerId,'win'); this.engine.markPlayed(session,loserId,'loss'); const r=await this.engine.rewardOnce(session,winnerId,GAMES.ttt.rewards.win,'ttt-win'); text=`${userLabel(winnerId)} فاز!${r.granted?` +${r.granted} coins.`:''}`; } this.engine.delete(session); return interaction.update(endPayload(session,text)); } this.engine.put(session); return interaction.update({...tttRender(session), allowedMentions:{parse:[]}}); }
 
-  async handleRps(interaction,session,extra){ const pickv=String(extra[0]||''); if(!['rock','paper','scissors'].includes(pickv)) return interaction.reply({content:'?????? ??? ????.', flags:EPH}); session.state.picks[interaction.user.id]=pickv; this.engine.put(session); const [p1,p2]=session.players; if(!(session.state.picks[p1]&&session.state.picks[p2])){ await interaction.update({...rpsRender(session), allowedMentions:{parse:[]}}); return interaction.followUp({content:`?? ????? ???????: **${pickv}**`, flags:EPH}).catch(()=>{}); } const a=session.state.picks[p1], b=session.state.picks[p2]; const out=rpsWinner(a,b); let roundText=`${userLabel(p1)}: **${a}** | ${userLabel(p2)}: **${b}**\n`; if(out==='draw') roundText+='????? ??????.'; else { const winner=out==='a'?p1:p2; session.state.score[winner]=(session.state.score[winner]||0)+1; roundText+=`${userLabel(winner)} ??? ???????.`; } session.state.picks={}; const need=Math.ceil(session.state.bestOf/2); const s1=session.state.score[p1]||0; const s2=session.state.score[p2]||0; if(s1>=need||s2>=need||session.state.round>=session.state.bestOf){ session.status='ended'; let text; if(s1===s2){ this.engine.markPlayed(session,p1,'draw'); this.engine.markPlayed(session,p2,'draw'); await this.engine.rewardOnce(session,p1,GAMES.rps.rewards.draw,'rps-draw'); await this.engine.rewardOnce(session,p2,GAMES.rps.rewards.draw,'rps-draw'); text=`${roundText}\n\n?????.`; } else { const winnerId=s1>s2?p1:p2; const loserId=winnerId===p1?p2:p1; this.engine.markPlayed(session,winnerId,'win'); this.engine.markPlayed(session,loserId,'loss'); const r=await this.engine.rewardOnce(session,winnerId,GAMES.rps.rewards.win,'rps-win'); text=`${roundText}\n\n${userLabel(winnerId)} ??? ?????????!${r.granted?` +${r.granted} coins.`:''}`; } this.engine.delete(session); return interaction.update(endPayload(session,text)); } session.state.round+=1; this.engine.put(session); return interaction.update({...rpsRender(session), allowedMentions:{parse:[]}}); }
+  async handleRps(interaction,session,extra){ const pickv=String(extra[0]||''); if(!['rock','paper','scissors'].includes(pickv)) return interaction.reply({content:'اختيار غير صحيح.', flags:EPH}); session.state.picks[interaction.user.id]=pickv; this.engine.put(session); const [p1,p2]=session.players; if(!(session.state.picks[p1]&&session.state.picks[p2])){ await interaction.update({...rpsRender(session), allowedMentions:{parse:[]}}); return interaction.followUp({content:`تم تسجيل اختيارك: **${pickv}**`, flags:EPH}).catch(()=>{}); } const a=session.state.picks[p1], b=session.state.picks[p2]; const out=rpsWinner(a,b); let roundText=`${userLabel(p1)}: **${a}** | ${userLabel(p2)}: **${b}**\n`; if(out==='draw') roundText+='تعادل الجولة.'; else { const winner=out==='a'?p1:p2; session.state.score[winner]=(session.state.score[winner]||0)+1; roundText+=`${userLabel(winner)} فاز بالجولة.`; } session.state.picks={}; const need=Math.ceil(session.state.bestOf/2); const s1=session.state.score[p1]||0; const s2=session.state.score[p2]||0; if(s1>=need||s2>=need||session.state.round>=session.state.bestOf){ session.status='ended'; let text; if(s1===s2){ this.engine.markPlayed(session,p1,'draw'); this.engine.markPlayed(session,p2,'draw'); await this.engine.rewardOnce(session,p1,GAMES.rps.rewards.draw,'rps-draw'); await this.engine.rewardOnce(session,p2,GAMES.rps.rewards.draw,'rps-draw'); text=`${roundText}\n\nتعادل.`; } else { const winnerId=s1>s2?p1:p2; const loserId=winnerId===p1?p2:p1; this.engine.markPlayed(session,winnerId,'win'); this.engine.markPlayed(session,loserId,'loss'); const r=await this.engine.rewardOnce(session,winnerId,GAMES.rps.rewards.win,'rps-win'); text=`${roundText}\n\n${userLabel(winnerId)} فاز بالمباراة!${r.granted?` +${r.granted} coins.`:''}`; } this.engine.delete(session); return interaction.update(endPayload(session,text)); } session.state.round+=1; this.engine.put(session); return interaction.update({...rpsRender(session), allowedMentions:{parse:[]}}); }
 
   async handleGnum(interaction, session, extra){
     const guess = Number(extra[0]);
-    if(!Number.isFinite(guess)) return interaction.reply({content:'??? ??? ????.', flags:EPH});
+    if(!Number.isFinite(guess)) return interaction.reply({content:'رقم غير صالح.', flags:EPH});
     const turnUser = session.players[session.state.turn % session.players.length];
-    if(interaction.user.id !== turnUser) return interaction.reply({content:'??? ????.', flags:EPH});
+    if(interaction.user.id !== turnUser) return interaction.reply({content:'ليس دورك.', flags:EPH});
     session.state.attempts[turnUser] = (session.state.attempts[turnUser] || 0) + 1;
     if (guess === session.state.secret) {
       session.status='ended';
@@ -492,9 +520,9 @@ module.exports = class Games {
       for (const p of session.players) this.engine.markPlayed(session, p, p===winnerId?'win':'loss');
       const r = await this.engine.rewardOnce(session, winnerId, GAMES.gnum.rewards.win, 'gnum-win');
       this.engine.delete(session);
-      return interaction.update(endPayload(session, `${userLabel(winnerId)} ???? ????? ??????! ????? ??? **${session.state.secret}**.${r.granted?` +${r.granted} coins.`:''}`));
+      return interaction.update(endPayload(session, `${userLabel(winnerId)} خمّن الرقم الصحيح! الرقم كان **${session.state.secret}**.${r.granted?` +${r.granted} coins.`:''}`));
     }
-    session.state.lastHint = guess < session.state.secret ? `???? ?? ${guess}` : `???? ?? ${guess}`;
+    session.state.lastHint = guess < session.state.secret ? `أكبر من ${guess}` : `أصغر من ${guess}`;
     session.state.turn = (session.state.turn + 1) % session.players.length;
     session.updatedAt = now();
     this.engine.put(session);
@@ -569,7 +597,7 @@ module.exports = class Games {
   async handleMemory(interaction, session, extra){
     const idx = Number(extra[0]);
     const s = session.state;
-    if(!Number.isInteger(idx) || !s.cards[idx]) return interaction.reply({content:'???? ??? ????.', flags:EPH});
+    if(!Number.isInteger(idx) || !s.cards[idx]) return interaction.reply({content:'?? ????? ???????.', flags:EPH});
     const card = s.cards[idx];
     if(card.open || card.done) return interaction.reply({content:'??? ??????? ??????.', flags:EPH});
     card.open = true;
@@ -893,7 +921,11 @@ module.exports = class Games {
     const s=session.state;
     if(action==='bid'){
       const inc=Number(extra[0]);
+      if(!session.players.includes(interaction.user.id)) return interaction.reply({content:'فقط لاعبو اللعبة يمكنهم المزايدة.', flags:EPH});
+      if(s.highestBy===interaction.user.id) return interaction.reply({content:'أنت بالفعل أعلى مزايد. انتظر مزايد آخر.', flags:EPH});
       const next=(Number(s.highest)||0)+inc;
+      const MAX_BID = 500;
+      if (next > MAX_BID) return interaction.reply({content:`الحد الأقصى للمزايدة ${MAX_BID} coins.`, flags:EPH});
       const bal=this.app.coins.balance(session.guildId, interaction.user.id);
       if(bal < next) return interaction.reply({content:`رصيدك لا يكفي. رصيدك: ${bal}`, flags:EPH});
       s.highest=next; s.highestBy=interaction.user.id; this.engine.put(session);
@@ -904,15 +936,18 @@ module.exports = class Games {
     }
     if(action==='end'){
       if(interaction.user.id!==session.ownerId) return interaction.reply({content:'فقط المضيف يمكنه إنهاء المزاد.', flags:EPH});
+      if(session.players.length < 2) return interaction.reply({content:'لا يمكن إنهاء المزاد بلاعب واحد.', flags:EPH});
       session.status='ended';
       let text=`الصندوق كان: **${s.item.name}**\n`;
       if(s.highestBy && s.highest>0){
-        this.app.coins.remove(session.guildId, s.highestBy, s.highest);
+        const bal=this.app.coins.balance(session.guildId, s.highestBy);
+        const pay=Math.min(Number(s.highest)||0, bal);
+        if (pay > 0) this.app.coins.remove(session.guildId, s.highestBy, pay);
         const payout = s.item.good ? (s.item.value) : 0;
         if(payout>0) this.app.coins.add(session.guildId, s.highestBy, payout);
-        const net = payout - s.highest;
+        const net = payout - pay;
         this.engine.markPlayed(session, s.highestBy, net>=0?'win':'loss');
-        text += `الفائز بالمزاد: ${userLabel(s.highestBy)} دفع **${s.highest}** coins\nنتيجة الصندوق: ${s.item.good?`كنز +${payout}`:`فخ (${s.item.value})`} coins\nالصافي: **${net}**`;
+        text += `الفائز بالمزاد: ${userLabel(s.highestBy)} دفع **${pay}** coins\nنتيجة الصندوق: ${s.item.good?`كنز +${payout}`:`فخ (${s.item.value})`} coins\nالصافي: **${net}**`;
       } else {
         text += 'لا يوجد مزايدات.';
       }
@@ -1057,6 +1092,30 @@ module.exports = class Games {
         this.engine.delete(session);
         await message.reply({ content:`? ????? ?????! **${answer}**${r.granted?` (+${r.granted} coins)`:''}`, allowedMentions:{parse:[]} }).catch(()=>{});
         await this.editSessionMessage(session, endPayload(session, `${userLabel(session.players[0])} ???? ??: **${answer}**${r.granted?` (+${r.granted} coins)`:''}`)).catch(()=>{});
+        return true;
+      }
+      // gnum group - allow typing number
+      if (session.game === 'gnum') {
+        if (!session.players.includes(message.author.id)) continue;
+        const turnUser = session.players[session.state.turn % session.players.length];
+        if (message.author.id !== turnUser) continue;
+        const guess = Number(String(message.content||'').trim());
+        if (!Number.isInteger(guess) || guess < 1 || guess > session.state.max) continue;
+        session.state.attempts[turnUser] = (session.state.attempts[turnUser] || 0) + 1;
+        if (guess === session.state.secret) {
+          session.status='ended';
+          for (const pl of session.players) this.engine.markPlayed(session, pl, pl===turnUser?'win':'loss');
+          const r = await this.engine.rewardOnce(session, turnUser, GAMES.gnum.rewards.win, 'gnum-win');
+          this.engine.delete(session);
+          await message.reply({content:`? ${userLabel(turnUser)} ???? ????? ??????! ????? ??? **${session.state.secret}**.${r.granted?` +${r.granted} coins.`:''}`, allowedMentions:{parse:[]} }).catch(()=>{});
+          await this.editSessionMessage(session, endPayload(session, `${userLabel(turnUser)} ???! ?????: **${session.state.secret}**`)).catch(()=>{});
+          return true;
+        }
+        session.state.lastHint = guess < session.state.secret ? `???? ?? ${guess}` : `???? ?? ${guess}`;
+        session.state.turn = (session.state.turn + 1) % session.players.length;
+        this.engine.put(session);
+        await message.reply({content:`${session.state.lastHint}`, allowedMentions:{parse:[]} }).catch(()=>{});
+        await this.editSessionMessage(session, gnumRender(session)).catch(()=>{});
         return true;
       }
       // woodle group
