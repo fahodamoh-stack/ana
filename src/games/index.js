@@ -786,14 +786,25 @@ module.exports = class Games {
     for(const v of Object.values(s.votes)) counts[v]=(counts[v]||0)+1;
     let eliminated=null, max=-1;
     for(const [uid,c] of Object.entries(counts)){ if(c>max){max=c; eliminated=uid;} }
-    session.status='ended';
-    const impCaught = eliminated === s.imposter;
-    const winnerTeam = impCaught ? s.alive.filter(id=>id!==s.imposter) : [s.imposter];
-    for(const p of session.players) this.engine.markPlayed(session,p,winnerTeam.includes(p)?'win':'loss');
-    for(const p of winnerTeam) await this.engine.rewardOnce(session,p,GAMES.imposter.rewards.win,'imposter-win');
-    this.engine.delete(session);
-    const text = `تم إقصاء: ${eliminated?userLabel(eliminated):'لا أحد'}\nالمحتال كان: ${userLabel(s.imposter)}\n\n${impCaught?'🎉 اللاعبين فازوا!':'😈 المحتال فاز!'}`;
-    await this.editSessionMessage(session, endPayload(session,text)).catch(()=>{});
+    if (eliminated) s.alive = s.alive.filter(id=>id!==eliminated);
+    s.votes={}; s.phase='answer';
+    const impAlive = s.alive.includes(s.imposter);
+    const crewAlive = s.alive.filter(id=>id!==s.imposter);
+    const impCaught = !impAlive;
+    const impWon = impAlive && s.alive.length <= 2;
+    if (impCaught || impWon) {
+      session.status='ended';
+      const winnerTeam = impCaught ? crewAlive : [s.imposter];
+      for(const p of session.players) this.engine.markPlayed(session,p,winnerTeam.includes(p)?'win':'loss');
+      for(const p of winnerTeam) await this.engine.rewardOnce(session,p,GAMES.imposter.rewards.win,'imposter-win');
+      this.engine.delete(session);
+      const text = `?? ?????: ${eliminated?userLabel(eliminated):'?? ???'}\n??????? ???: ${userLabel(s.imposter)}\n\n${impCaught?'?? ???????? ?????!':'?? ??????? ???!'}`;
+      await this.editSessionMessage(session, endPayload(session,text)).catch(()=>{});
+      return;
+    }
+    this.engine.put(session);
+    const text = `?? ?????: ${eliminated?userLabel(eliminated):'?? ???'} ? ?????? ??????.\n???????: ${s.alive.map(userLabel).join(', ')}`;
+    await this.editSessionMessage(session, { content:text, ...this.imposterRender(session), allowedMentions:{parse:[]} }).catch(()=>{});
   }
 
   spyRender(session){
@@ -845,13 +856,25 @@ module.exports = class Games {
     const s=session.state; const counts={};
     for(const v of Object.values(s.votes)) counts[v]=(counts[v]||0)+1;
     let eliminated=null,max=-1; for(const [uid,c] of Object.entries(counts)){ if(c>max){max=c; eliminated=uid;} }
-    session.status='ended'; const spyCaught = eliminated===s.spy;
-    const winners = spyCaught ? s.alive.filter(id=>id!==s.spy) : [s.spy];
-    for(const p of session.players) this.engine.markPlayed(session,p,winners.includes(p)?'win':'loss');
-    for(const p of winners) await this.engine.rewardOnce(session,p,GAMES.spy.rewards.win,'spy-win');
-    this.engine.delete(session);
-    const text=`تم إقصاء: ${eliminated?userLabel(eliminated):'لا أحد'}\nالجاسوس كان: ${userLabel(s.spy)}\nالكلمة: **${s.word}**\n\n${spyCaught?'🎉 اللاعبين فازوا!':'😈 الجاسوس فاز!'}`;
-    await this.editSessionMessage(session,endPayload(session,text)).catch(()=>{});
+    if (eliminated) s.alive = s.alive.filter(id=>id!==eliminated);
+    s.votes={}; s.phase='reveal';
+    const spyAlive = s.alive.includes(s.spy);
+    const crewAlive = s.alive.filter(id=>id!==s.spy);
+    const spyCaught = !spyAlive;
+    const spyWon = spyAlive && s.alive.length <= 2;
+    if (spyCaught || spyWon) {
+      session.status='ended';
+      const winners = spyCaught ? crewAlive : [s.spy];
+      for(const p of session.players) this.engine.markPlayed(session,p,winners.includes(p)?'win':'loss');
+      for(const p of winners) await this.engine.rewardOnce(session,p,GAMES.spy.rewards.win,'spy-win');
+      this.engine.delete(session);
+      const text=`?? ?????: ${eliminated?userLabel(eliminated):'?? ???'}\n??????? ???: ${userLabel(s.spy)}\n??????: **${s.word}**\n\n${spyCaught?'?? ???????? ?????!':'?? ??????? ???!'}`;
+      await this.editSessionMessage(session,endPayload(session,text)).catch(()=>{});
+      return;
+    }
+    this.engine.put(session);
+    const text=`?? ?????: ${eliminated?userLabel(eliminated):'?? ???'} ? ?????? ??????.\n???????: ${s.alive.map(userLabel).join(', ')}`;
+    await this.editSessionMessage(session,{ content:text, ...this.spyRender(session), allowedMentions:{parse:[]} }).catch(()=>{});
   }
 
   auctionRender(session){
