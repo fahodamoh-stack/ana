@@ -137,15 +137,26 @@ class Store {
     return this.backupNow();
   }
 
+  // A failing backup must never block saving the live data.
+  tryBackup() {
+    try {
+      return this.maybeBackup();
+    } catch (err) {
+      console.warn(`[store] backup failed: ${err.message}`);
+      return null;
+    }
+  }
+
   load() {
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
     let parsed = null;
     let recovered = false;
     if (fs.existsSync(this.filePath)) {
+      // A read error (permissions, I/O) is not corruption: let it stop startup.
+      const raw = fs.readFileSync(this.filePath, 'utf8');
       try {
-        parsed = JSON.parse(fs.readFileSync(this.filePath, 'utf8'));
+        parsed = JSON.parse(raw);
         if (!isPlainObject(parsed)) throw new Error('database root is not an object');
-        this.maybeBackup();
       } catch (err) {
         const corrupt = `${this.filePath}.corrupt-${Date.now()}`;
         try {
@@ -155,24 +166,25 @@ class Store {
           console.warn(`[store] could not back up unreadable database: ${renameErr.message}`);
         }
         parsed = null;
-        // Try the newest valid rotating backup before falling back to empty defaults.
-        if (this.backupsEnabled) {
-          try {
-            const latest = backups.latestValidJsonBackup(this.filePath, { dir: this.backupDir });
-            if (latest) {
-              parsed = JSON.parse(fs.readFileSync(latest, 'utf8'));
-              if (!isPlainObject(parsed)) parsed = null;
-              if (parsed) {
-                recovered = true;
-                console.warn(`[store] recovered database from ${path.basename(latest)}`);
-              }
-            }
-          } catch (recoverErr) {
-            console.warn(`[store] backup recovery failed: ${recoverErr.message}`);
-            parsed = null;
+      }
+    }
+    // Missing or corrupt: try the newest valid backup before starting empty.
+    if (!parsed && this.backupsEnabled) {
+      try {
+        const latest = backups.latestValidJsonBackup(this.filePath, { dir: this.backupDir });
+        if (latest) {
+          const recoveredParsed = JSON.parse(fs.readFileSync(latest, 'utf8'));
+          if (isPlainObject(recoveredParsed)) {
+            parsed = recoveredParsed;
+            recovered = true;
+            console.warn(`[store] recovered database from ${path.basename(latest)}`);
           }
         }
+      } catch (recoverErr) {
+        console.warn(`[store] backup recovery failed: ${recoverErr.message}`);
       }
+    } else if (parsed) {
+      this.tryBackup();
     }
     this.data = mergeDefaults(parsed || {}, defaultData());
     const needsSchemaStamp = !this.getPath('meta.schemaVersion');
@@ -241,12 +253,18 @@ class Store {
   save(options = {}) {
     // Snapshot the previous good copy on the configured rotation interval
     // (skipped for the very first save of a new file and explicit unsafe saves).
-    if (!options.skipBackup) this.maybeBackup();
+    if (!options.skipBackup) this.tryBackup();
     const tmp = `${this.filePath}.${process.pid}.tmp`;
     // Compact JSON: the data file is written by the bot, not read by humans.
     // Pretty printing cost ~1.2ms of the ~2ms save on a 138KB file.
     const json = JSON.stringify(this.data);
-    fs.writeFileSync(tmp, json, 'utf8');
+    const fd = fs.openSync(tmp, 'w', 0o600);
+    try {
+      fs.writeFileSync(fd, json, 'utf8');
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
     fs.renameSync(tmp, this.filePath);
     this.dirty = false;
     this.saveCount += 1;

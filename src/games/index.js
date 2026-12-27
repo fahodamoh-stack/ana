@@ -76,7 +76,7 @@ const BANK = {
   },
   sequence: {
     easy:[()=>{const s=pick([[2,4,6,8],[1,3,5,7],[5,10,15,20]]); return {q:s.slice(0,3).join(', ')+' , ?',a:String(s[3]),choices:shuffle([String(s[3]),String(s[3]+1),String(s[3]-2),String(s[3]+5)])};}],
-    medium:[()=>{const a=pick([2,3]); const s=[a,a*2,a*4,a*8]; return {q:s.slice(0,3).join(', ')+' , ?',a:String(s[3]),choices:shuffle([String(s[3]),String(s[3]+a),String(s[3]-1),String(s[3]+2)])};}],
+    medium:[()=>{const a=pick([2,3]); const s=[a,a*2,a*4,a*8]; return {q:s.slice(0,3).join(', ')+' , ?',a:String(s[3]),choices:shuffle([String(s[3]),String(s[3]+a),String(s[3]-1),String(s[3]+a+1)])};}],
     hard:[()=>{const b=pick([1,2,3]); const s=[1+b,4+b,9+b,16+b]; return {q:s.slice(0,3).join(', ')+' , ?',a:String(s[3]),choices:shuffle([String(s[3]),String(s[3]+1),String(s[3]-3),String(s[3]+4)])};}],
   },
   who: {
@@ -115,22 +115,24 @@ class GameEngine {
   canJoin(session, userId) { if(!session||session.status!=='lobby') return 'This game is not open.'; if(session.players.includes(userId)) return 'You already joined.'; if(session.players.length>=session.maxPlayers) return 'This game is full.'; return null; }
   bumpStats(guildId, userId, delta={}) { const p=`games.stats.${guildId}.${userId}`; const cur=this.app.store.getPath(p,{})||{}; const next={ gamesPlayed:(Number(cur.gamesPlayed)||0)+(Number(delta.gamesPlayed)||0), wins:(Number(cur.wins)||0)+(Number(delta.wins)||0), losses:(Number(cur.losses)||0)+(Number(delta.losses)||0), draws:(Number(cur.draws)||0)+(Number(delta.draws)||0), coinsEarned:(Number(cur.coinsEarned)||0)+(Number(delta.coinsEarned)||0), lastPlayedAt: now() }; this.app.store.setPath(p,next); return next; }
   markPlayed(session,userId,result){ const d={gamesPlayed:1,wins:0,losses:0,draws:0}; if(result==='win')d.wins=1; else if(result==='loss')d.losses=1; else if(result==='draw')d.draws=1; this.bumpStats(session.guildId,userId,d); }
+  grantCapped(guildId, userId, amount) {
+    const dayPath = `games.daily.${guildId}.${userId}.${dayKey()}`;
+    const used = Number(this.app.store.getPath(dayPath, 0)) || 0;
+    const grant = Math.max(0, Math.min(Math.floor(Number(amount) || 0), DAILY_CAP - used));
+    if (!grant) return 0;
+    this.app.coins.add(guildId, userId, grant);
+    this.app.store.setPath(dayPath, used + grant);
+    this.bumpStats(guildId, userId, { coinsEarned: grant });
+    return grant;
+  }
   async rewardOnce(session, userId, amount, reason) {
     if (!session || !userId || !Number.isFinite(amount) || amount <= 0) return { granted: 0, reason: 'invalid' };
     if (session.players.length < 2 && !SINGLE.has(session.game)) return { granted: 0, reason: 'solo' };
     const recPath = `games.rewards.${session.guildId}.${session.sessionId}.${userId}`;
     if (this.app.store.getPath(recPath)) return { granted: 0, reason: 'duplicate' };
-    const day = dayKey();
-    const dayPath = `games.daily.${session.guildId}.${userId}.${day}`;
-    const used = Number(this.app.store.getPath(dayPath, 0)) || 0;
-    const left = Math.max(0, DAILY_CAP - used);
-    const grant = Math.min(Math.floor(amount), left);
-    if (grant <= 0) return { granted: 0, reason: 'cap' };
-    this.app.coins.add(session.guildId, userId, grant);
-    try { if (this.app.levels?.addXp) await this.app.levels.addXp(userId, Math.max(1, Math.floor(grant / 10)), { guildId: session.guildId }); } catch (_) {}
+    const grant = this.grantCapped(session.guildId, userId, amount);
+    if (!grant) return { granted: 0, reason: 'cap' };
     this.app.store.setPath(recPath, { amount: grant, reason, at: now() });
-    this.app.store.setPath(dayPath, used + grant);
-    this.bumpStats(session.guildId, userId, { coinsEarned: grant, gamesPlayed: 0, wins: 0 });
     return { granted: grant, reason: 'ok' };
   }
 }
@@ -250,9 +252,35 @@ function makeMafiaState(players){
   return { roles, alive:[...players], phase:'night', votes:{}, night:{mafia:null,doctor:null}, round:1 };
 }
 function makeWoodleState(players){
-  const words=['apple','house','music','light','brain','smile','clock','dream'];
-  const answer = pick(words);
+  const answer = pick(WOODLE_WORDS);
   return { answer, turn:0, tries:Object.fromEntries(players.map(p=>[p,0])), maxTries:6, winner:null, lastHint:'Start guessing!' };
+}
+
+function buildState(code, players, difficulty='easy') {
+  if (code === 'gnum' || code === 'guessnumber') return gnumMakeState(players, difficulty);
+  if (code === 'roulette') return { round:1, alive:[...players], eliminated:[] };
+  if (code === 'bomb') return { holder:players[0], passes:0, maxPasses:3 + Math.floor(Math.random()*5) };
+  if (code === 'hide') return { round:1, alive:[...players], picks:{}, danger:null };
+  if (code === 'chairs') return { round:1, alive:[...players], seats:Math.max(1, players.length-1), taken:[] };
+  if (code === 'imposter') return makeImposterState(players);
+  if (code === 'spy') return makeSpyState(players);
+  if (code === 'auction') return { round:1, item:pick(AUCTION_ITEMS), bids:{}, highest:null, highestBy:null };
+  if (code === 'mafia') return makeMafiaState(players);
+  if (code === 'woodle') return makeWoodleState(players);
+  return GAMES[code]?.makeState ? GAMES[code].makeState(players) : {};
+}
+function topVote(votes) {
+  const counts = {};
+  for (const v of Object.values(votes)) counts[v] = (counts[v] || 0) + 1;
+  const sorted = Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+  if (!sorted.length || (sorted[1] && sorted[1][1] === sorted[0][1])) return null;
+  return sorted[0][0];
+}
+function woodleHint(guess, answer) {
+  const out = Array(5).fill('?'); const left = {};
+  for (let i=0;i<5;i++) { if (guess[i] === answer[i]) out[i] = '??'; else left[answer[i]] = (left[answer[i]] || 0) + 1; }
+  for (let i=0;i<5;i++) { if (out[i] === '?' && left[guess[i]] > 0) { out[i] = '??'; left[guess[i]] -= 1; } }
+  return out.join('');
 }
 
 function tttWinner(board){ const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]; for(const [a,b,c] of lines) if(board[a]&&board[a]===board[b]&&board[a]===board[c]) return board[a]; if(board.every(Boolean)) return 'draw'; return null; }
@@ -261,14 +289,27 @@ function lobbyRender(session){ const game=GAMES[session.game]; const embed=new E
 function tttRender(session){ const {board,turn,marks}=session.state; const players=session.players; const rows=[]; for(let r=0;r<3;r++){ const row=new ActionRowBuilder(); for(let c=0;c<3;c++){ const i=r*3+c; const v=board[i]; row.addComponents(new ButtonBuilder().setCustomId(mkId('ttt',session.sessionId,'cell',String(i))).setLabel(v? v:'·').setStyle(v==='X'?ButtonStyle.Primary:v==='O'?ButtonStyle.Danger:ButtonStyle.Secondary).setDisabled(session.status!=='active'||Boolean(v))); } rows.push(row);} const turnUser=players[turn]; const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle(session.status==='active'?`XO — دور ${turnUser?userLabel(turnUser):'...'}`:'XO').setDescription(`X: ${userLabel(players[0])}\nO: ${userLabel(players[1]||'0')}`); return {embeds:[embed],components:rows}; }
 function rpsWinner(a,b){ if(a===b) return 'draw'; if((a==='rock'&&b==='scissors')||(a==='paper'&&b==='rock')||(a==='scissors'&&b==='paper')) return 'a'; return 'b'; }
 function rpsRender(session){ const {round,score,picks,bestOf}=session.state; const [p1,p2]=session.players; const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('حجر ورقة مقص').setDescription(`الجولة ${round}/${bestOf}\n${userLabel(p1)}: **${score[p1]||0}**\n${userLabel(p2)}: **${score[p2]||0}**\n\nالاختيارات: ${picks[p1]?'✅':'⏳'} / ${picks[p2]?'✅':'⏳'}`); const row=new ActionRowBuilder().addComponents(['rock','paper','scissors'].map(v=>new ButtonBuilder().setCustomId(mkId('rps',session.sessionId,'pick',v)).setLabel(v).setStyle(ButtonStyle.Secondary).setDisabled(session.status!=='active'))); return {embeds:[embed],components:[row]}; }
-function gnumMakeState(players,difficulty='easy'){ const max=difficulty==='hard'?100:difficulty==='medium'?50:20; return { difficulty, secret: 1 + Math.floor(Math.random()*max), max, turn:0, attempts:Object.fromEntries(players.map(p=>[p,0])), lastتلميح:'?? ???? ????? ???.', mode:'turns' }; }
+function gnumMakeState(players,difficulty='easy'){ const max=difficulty==='hard'?100:difficulty==='medium'?50:20; return { difficulty, secret: 1 + Math.floor(Math.random()*max), max, turn:0, attempts:Object.fromEntries(players.map(p=>[p,0])), lastتلميح:'لا أحد? لا أحد.', mode:'turns' }; }
 function gnumRender(session){ const s=session.state; const turnUser=session.players[s.turn % session.players.length]||session.players[0]; const lines=session.players.map(p=>`${userLabel(p)}: ${s.attempts[p]||0} محاولة`).join('\n'); const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('خمن الرقم').setDescription(`النطاق: **1-${s.max}**\nالدور: ${userLabel(turnUser)}\n${lines}\n\nتلميح: **${s.lastHint}**\n\nاكتب الرقم في الشات أو استخدم الأزرار.`); const row=new ActionRowBuilder(); const picks=[1, Math.ceil(s.max/4), Math.ceil(s.max/2), Math.ceil((s.max*3)/4), s.max].filter((v,i,a)=>a.indexOf(v)===i).slice(0,5); for(const v of picks) row.addComponents(new ButtonBuilder().setCustomId(mkId('gnum',session.sessionId,'guess',String(v))).setLabel(String(v)).setStyle(ButtonStyle.Secondary).setDisabled(session.status!=='active')); return { embeds:[embed], components:[row] }; }
 function singleRender(session){ const s=session.state; if(s.kind==='memory') return memoryRender(session); if(s.kind==='sort') return sortRender(session); const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle(GAMES[session.game].name).setDescription(`${s.prompt}\n\nالصعوبة: **${s.difficulty}**\nالوقت: 20 ثانية`); if(s.kind==='text'){ return {embeds:[embed], components:[]}; } if(s.kind==='tf'){ const row=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(mkId(session.game,session.sessionId,'ans','true')).setLabel('صح').setStyle(ButtonStyle.Success), new ButtonBuilder().setCustomId(mkId(session.game,session.sessionId,'ans','false')).setLabel('خطأ').setStyle(ButtonStyle.Danger)); return {embeds:[embed],components:[row]}; }
   const row=new ActionRowBuilder(); s.choices.forEach((v,i)=> row.addComponents(new ButtonBuilder().setCustomId(mkId(session.game,session.sessionId,'ans',String(i))).setLabel(String(v).slice(0,80)).setStyle(ButtonStyle.Primary).setDisabled(session.status!=='active'))); return {embeds:[embed],components:[row]}; }
-function memoryRender(session){ const s=session.state; const rows=[]; const cols=4; const total=s.cards.length; const rowCount=Math.ceil(total/cols); for(let r=0;r<rowCount;r++){ const row=new ActionRowBuilder(); for(let c=0;c<cols;c++){ const i=r*cols+c; if(i>=total) break; const card=s.cards[i]; const label = (card.open||card.done)? card.v : '?'; row.addComponents(new ButtonBuilder().setCustomId(mkId('memory',session.sessionId,'flip',String(i))).setLabel(label).setStyle(card.done?ButtonStyle.Success:card.open?ButtonStyle.Primary:ButtonStyle.Secondary).setDisabled(session.status!=='active'||card.done||card.open)); } rows.push(row);} const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('???????').setDescription(`???? ???????.\n???????: **${s.moves}** | ?????????: **${s.matched}/${s.total}**`); return {embeds:[embed],components:rows.slice(0,5)}; }
+function memoryRender(session){ const s=session.state; const rows=[]; const cols=4; const total=s.cards.length; const rowCount=Math.ceil(total/cols); for(let r=0;r<rowCount;r++){ const row=new ActionRowBuilder(); for(let c=0;c<cols;c++){ const i=r*cols+c; if(i>=total) break; const card=s.cards[i]; const label = (card.open||card.done)? card.v : '?'; row.addComponents(new ButtonBuilder().setCustomId(mkId('memory',session.sessionId,'flip',String(i))).setLabel(label).setStyle(card.done?ButtonStyle.Success:card.open?ButtonStyle.Primary:ButtonStyle.Secondary).setDisabled(session.status!=='active'||card.done||card.open)); } rows.push(row);} const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('الذاكرة').setDescription(`طابق الأزواج.
+المحاولات: **${s.moves}** | المطابقة: **${s.matched}/${s.total}**`); return {embeds:[embed],components:rows.slice(0,5)}; }
 function sortRender(session){ const s=session.state; const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('رتب الأرقام').setDescription(`رتب الأرقام من الأصغر للأكبر.\nاختيارك: ${s.picked.length? s.picked.join(' , ') : '—'}\nالمتبقي: ${s.nums.filter(n=>!s.picked.includes(n)).join(' , ')}`); const row=new ActionRowBuilder(); for(const n of s.nums){ row.addComponents(new ButtonBuilder().setCustomId(mkId('sort',session.sessionId,'pick',String(n))).setLabel(String(n)).setStyle(ButtonStyle.Secondary).setDisabled(session.status!=='active' || s.picked.includes(n))); } return {embeds:[embed],components:[row]}; }
 class Games {
   constructor(app){ this.app=app; this.engine=new GameEngine(app); }
+
+  // Sessions live in memory, so records left by an earlier run can never be resumed.
+  cleanupStale(){
+    this.app.store.deletePath('games.sessions');
+    this.app.store.deletePath('games.rewards');
+    const today = dayKey();
+    for (const users of Object.values(this.app.store.getPath('games.daily', {}) || {})) {
+      for (const days of Object.values(users || {})) {
+        for (const d of Object.keys(days || {})) if (d < today) delete days[d];
+      }
+    }
+  }
   clearTimers(){ this.engine.clearAllTimers(); }
 
   definitions(){
@@ -345,11 +386,11 @@ class Games {
         new ButtonBuilder().setCustomId('g:menu:0:play:rps').setLabel('RPS').setStyle(ButtonStyle.Primary),
       ),
       new ActionRowBuilder().addComponents(
-        new ButtonBuilder().setCustomId('g:menu:0:play:hide').setLabel('?????').setStyle(ButtonStyle.Primary),
-        new ButtonBuilder().setCustomId('g:menu:0:play:chairs').setLabel('?????').setStyle(ButtonStyle.Primary),
-        new ButtonBuilder().setCustomId('g:menu:0:play:imposter').setLabel('???????').setStyle(ButtonStyle.Primary),
-        new ButtonBuilder().setCustomId('g:menu:0:play:spy').setLabel('???????').setStyle(ButtonStyle.Primary),
-        new ButtonBuilder().setCustomId('g:menu:0:play:auction').setLabel('????').setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId('g:menu:0:play:hide').setLabel('اخفاء').setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId('g:menu:0:play:chairs').setLabel('كراسي').setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId('g:menu:0:play:imposter').setLabel('المحتال').setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId('g:menu:0:play:spy').setLabel('الجاسوس').setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId('g:menu:0:play:auction').setLabel('مزاد').setStyle(ButtonStyle.Primary),
       ),
     ];
     const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('🎮 ألعاب Glory').setDescription('اختر لعبة من الأزرار. للألعاب الجماعية: اضغط Join ثم Start.');
@@ -369,9 +410,7 @@ class Games {
     const game = map[cmd];
     if (!game) return;
     if (game === 'menu') return this.showMenu(message, false);
-    if (['mafia','auction','chairs','hide','imposter','spy','woodle','event'].includes(game)) {
-      return message.reply({ content: `لعبة **${game}** مجدولة للمرحلة القادمة (تحتاج نظام جولات/تصويت مخصص). الألعاب الجاهزة الآن: اسرع/صح-خطأ/ايموجي/رتب/فكك/شعارات/الفراغ/اعلام/الذاكرة/رتب-الارقام/رياضيات/عكس/عواصم/متتالية/من-هو/روليت/bomb/خمن-الرقم/xo/rps.`, allowedMentions:{parse:[]} });
-    }
+    if (game === 'event') return this.startEvent(message);
     return this.startGameFromMessage(message, game, { difficulty:'easy' });
   }
 
@@ -404,7 +443,7 @@ class Games {
     if(!game) return ctx.reply({content:'لعبة غير معروفة.', ...(source.interaction?{flags:EPH}:{allowedMentions:{parse:[]}})});
     const existing = this.findActiveByChannel(ctx.guildId, ctx.channelId);
     if (existing) return ctx.reply({content:`يوجد لعبة نشطة بالفعل (${GAMES[existing.game]?.name || existing.game}). أنهها أولاً.`, ...(source.interaction?{flags:EPH}:{allowedMentions:{parse:[]}})});
-    const session={ sessionId:sid(), game:game.code, guildId:ctx.guildId, channelId:ctx.channelId, messageId:null, ownerId:ctx.user.id, players:[ctx.user.id], maxاللاعبون:game.maxPlayers, minاللاعبون:game.minPlayers, status: game.minPlayers===1?'active':'lobby', state:null, createdAt:now(), updatedAt:now() };
+    const session={ sessionId:sid(), game:game.code, guildId:ctx.guildId, channelId:ctx.channelId, messageId:null, ownerId:ctx.user.id, players:[ctx.user.id], maxPlayers:game.maxPlayers, minPlayers:game.minPlayers, status: game.minPlayers===1?'active':'lobby', state:null, createdAt:now(), updatedAt:now() };
 
     if (SINGLE.has(game.code)) {
       session.state = makeSingleState(game.code, opts.difficulty||'easy');
@@ -470,17 +509,7 @@ class Games {
     const err=this.engine.canJoin(session, interaction.user.id);
     if(err) return interaction.reply({content:err, flags:EPH});
     session.players.push(interaction.user.id);
-    if (session.game === 'gnum' || session.game === 'guessnumber') session.state = gnumMakeState(session.players, session.state?.difficulty||'easy');
-    else if (session.game === 'roulette') session.state = { round:1, alive:[...session.players], eliminated:[] };
-    else if (session.game === 'bomb') session.state = { holder: session.players[0], passes:0, maxPasses: 3 + Math.floor(Math.random()*5) };
-    else if (session.game === 'hide') session.state = { round:1, alive:[...session.players], picks:{}, danger:null };
-    else if (session.game === 'chairs') session.state = { round:1, alive:[...session.players], seats:Math.max(1, session.players.length-1), taken:[] };
-    else if (session.game === 'imposter') session.state = makeImposterState(session.players);
-    else if (session.game === 'spy') session.state = makeSpyState(session.players);
-    else if (session.game === 'auction') session.state = { round:1, item:pick(AUCTION_ITEMS), bids:{}, highest:null, highestBy:null };
-    else if (session.game === 'mafia') session.state = makeMafiaState(session.players);
-    else if (session.game === 'woodle') session.state = makeWoodleState(session.players);
-    else if (GAMES[session.game]?.makeState) session.state = GAMES[session.game].makeState(session.players);
+    session.state = buildState(session.game, session.players, session.state?.difficulty || 'easy');
     session.updatedAt=now();
     this.engine.put(session);
     await interaction.update({...lobbyRender(session), allowedMentions:{parse:[]}});
@@ -494,7 +523,7 @@ class Games {
     let payload;
     if (session.game==='ttt') payload = tttRender(session);
     else if (session.game==='rps') payload = rpsRender(session);
-    else if (session.game==='gnum') payload = gnumRender(session);
+    else if (session.game==='gnum' || session.game==='guessnumber') payload = gnumRender(session);
     else if (session.game==='roulette') payload = this.rouletteRender(session);
     else if (session.game==='bomb') payload = this.bombRender(session);
     else if (session.game==='hide') payload = this.hideRender(session);
@@ -616,6 +645,8 @@ class Games {
     if(!Number.isInteger(idx) || !s.cards[idx]) return interaction.reply({content:'خيار غير صالح.', flags:EPH});
     const card = s.cards[idx];
     if(card.open || card.done) return interaction.reply({content:'هذه البطاقة مكشوفة.', flags:EPH});
+    const pending = s.cards.filter(c=>c.open && !c.done);
+    if (pending.length >= 2) for (const c of pending) c.open = false;
     card.open = true;
     const openCards = s.cards.filter(c=>c.open && !c.done);
     if (openCards.length === 2) {
@@ -635,13 +666,15 @@ class Games {
       }
       this.engine.put(session);
       await interaction.update({ ...memoryRender(session), allowedMentions:{parse:[]} });
-      setTimeout(async ()=>{
+      const moveNo = s.moves;
+      const t = setTimeout(async ()=>{
         const fresh=this.engine.get(session.guildId, session.sessionId);
-        if(!fresh || fresh.status!=='active') return;
+        if(!fresh || fresh.status!=='active' || fresh.state.moves!==moveNo) return;
         for(const c of fresh.state.cards){ if(c.open && !c.done) c.open=false; }
         this.engine.put(fresh);
         await this.editSessionMessage(fresh, { ...memoryRender(fresh), allowedMentions:{parse:[]} }).catch(()=>{});
       }, 900);
+      t.unref?.();
       return;
     }
     this.engine.put(session);
@@ -671,7 +704,7 @@ class Games {
     const s=session.state;
     const alive=(s.alive||[]).map(userLabel).join(', ') || '?';
     const picksCount = Object.keys(s.picks||{}).length;
-    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('?? ????? ???????').setDescription(`??????: **${s.round}**\n???????: ${alive}\n??????? ??? ??? (1-5). ??? ?????? ?????? ?????? ???? Reveal.\n??????????: **${picksCount}/${(s.alive||[]).length}**`);
+    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('🙈 اخفاء الأرقام').setDescription(`الجولة: **${s.round}**\nالباقون: ${alive}\nكل لاعب يختار رقما (1-5). عند الكشف من اختار الرقم الخطر يخرج.\nالاختيارات: **${picksCount}/${(s.alive||[]).length}**`);
     const row=new ActionRowBuilder();
     for(let n=1;n<=5;n++) row.addComponents(new ButtonBuilder().setCustomId(mkId('hide',session.sessionId,'pick',String(n))).setLabel(String(n)).setStyle(ButtonStyle.Secondary).setDisabled(session.status!=='active'));
     const row2=new ActionRowBuilder().addComponents(
@@ -685,10 +718,10 @@ class Games {
     const st=session.state;
     if(action==='cancel') return this.cancel(interaction, session);
     if(action==='pick'){
-      if(!st.alive.includes(interaction.user.id)) return interaction.reply({content:'??? ???? ??????.', flags:EPH});
+      if(!st.alive.includes(interaction.user.id)) return interaction.reply({content:'لست في اللعبة.', flags:EPH});
       st.picks[interaction.user.id]=Number(extra[0]);
       this.engine.put(session);
-      await interaction.reply({content:`?? ?????? ???? ????: **${extra[0]}**`, flags:EPH}).catch(()=>{});
+      await interaction.reply({content:`تم تسجيل رقمك: **${extra[0]}**`, flags:EPH}).catch(()=>{});
       if (Object.keys(st.picks).length >= st.alive.length) {
         await this._resolveHide(session);
       } else {
@@ -697,7 +730,7 @@ class Games {
       return;
     }
     if(action==='reveal'){
-      if(interaction.user.id!==session.ownerId) return interaction.reply({content:'??? ?????? ????? ?????.', flags:EPH});
+      if(interaction.user.id!==session.ownerId) return interaction.reply({content:'فقط المضيف يمكنه الكشف.', flags:EPH});
       await interaction.deferUpdate().catch(()=>{});
       await this._resolveHide(session);
       return;
@@ -717,19 +750,19 @@ class Games {
       for(const p of session.players) this.engine.markPlayed(session,p,p===winnerId?'win':'loss');
       if (winnerId) await this.engine.rewardOnce(session,winnerId,GAMES.hide.rewards.win,'hide-win');
       this.engine.delete(session);
-      const text = `????? ????? ??? **${danger}**.\n???: ${eliminated.map(userLabel).join(', ')||'?? ???'}\n\n?? ??????: ${winnerId?userLabel(winnerId):'?? ????'}`;
+      const text = `الرقم الخطر كان **${danger}**.\nخرج: ${eliminated.map(userLabel).join(', ')||'لا أحد'}\n\n🏆 الفائز: ${winnerId?userLabel(winnerId):'لا أحد'}`;
       await this.editSessionMessage(session, endPayload(session,text)).catch(()=>{});
       return;
     }
     this.engine.put(session);
-    const text = `????? ????? ??? **${danger}**.\n???: ${eliminated.map(userLabel).join(', ')||'?? ???'}\n???????: ${sst.alive.map(userLabel).join(', ')}`;
+    const text = `الرقم الخطر كان **${danger}**.\nخرج: ${eliminated.map(userLabel).join(', ')||'لا أحد'}\nالباقون: ${sst.alive.map(userLabel).join(', ')}`;
     await this.editSessionMessage(session, { ...this.hideRender(session), content:text, allowedMentions:{parse:[]} }).catch(()=>{});
   }
 
   chairsRender(session){
     const st=session.state;
     const alive=(st.alive||[]).map(userLabel).join(', ')||'?';
-    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('?? ??????? ?????????').setDescription(`??????: **${st.round}**\n???????: ${alive}\n??????? ???????: **${Math.max(0,st.seats - (st.taken||[]).length)}**\n???? Sit ?????!`);
+    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('🪑 الكراسي الموسيقية').setDescription(`الجولة: **${st.round}**\nالباقون: ${alive}\n? الكراسي المتاحة: **${Math.max(0,st.seats - (st.taken||[]).length)}**\nاضغط Sit بسرعة!`);
     const row=new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId(mkId('chairs',session.sessionId,'sit','x')).setLabel('Sit ??').setStyle(ButtonStyle.Success).setDisabled(session.status!=='active'),
       new ButtonBuilder().setCustomId(mkId('chairs',session.sessionId,'cancel','x')).setLabel('Cancel').setStyle(ButtonStyle.Secondary)
@@ -741,9 +774,9 @@ class Games {
     const st=session.state;
     if(action==='cancel') return this.cancel(interaction, session);
     if(action!=='sit') return;
-    if(!st.alive.includes(interaction.user.id)) return interaction.reply({content:'??? ???? ??????.', flags:EPH});
-    if(st.taken.includes(interaction.user.id)) return interaction.reply({content:'??? ???? ??????.', flags:EPH});
-    if(st.taken.length >= st.seats) return interaction.reply({content:'?? ???? ????? ??????!', flags:EPH});
+    if(!st.alive.includes(interaction.user.id)) return interaction.reply({content:'لست في اللعبة.', flags:EPH});
+    if(st.taken.includes(interaction.user.id)) return interaction.reply({content:'لست في اللعبة.', flags:EPH});
+    if(st.taken.length >= st.seats) return interaction.reply({content:'لا يوجد كرسي متاح!', flags:EPH});
     st.taken.push(interaction.user.id);
     this.engine.put(session);
     if (st.taken.length >= st.seats) {
@@ -758,10 +791,10 @@ class Games {
         for(const p of session.players) this.engine.markPlayed(session,p,p===winnerId?'win':'loss');
         if(winnerId) await this.engine.rewardOnce(session,winnerId,GAMES.chairs.rewards.win,'chairs-win');
         this.engine.delete(session);
-        return interaction.update(endPayload(session, `???: ${losers.map(userLabel).join(', ')||'?'}\n\n?? ??????: ${winnerId?userLabel(winnerId):'?? ???'}`));
+        return interaction.update(endPayload(session, `: ${losers.map(userLabel).join(', ')||'?'}\n\nلا أحد: ${winnerId?userLabel(winnerId):'لا أحد'}`));
       }
       this.engine.put(session);
-      return interaction.update({ ...this.chairsRender(session), content:`???: ${losers.map(userLabel).join(', ')||'?'}`, allowedMentions:{parse:[]} });
+      return interaction.update({ ...this.chairsRender(session), content:`: ${losers.map(userLabel).join(', ')||'?'}`, allowedMentions:{parse:[]} });
     }
     return interaction.update({ ...this.chairsRender(session), allowedMentions:{parse:[]} });
   }
@@ -839,12 +872,12 @@ class Games {
       for(const p of session.players) this.engine.markPlayed(session,p,winnerTeam.includes(p)?'win':'loss');
       for(const p of winnerTeam) await this.engine.rewardOnce(session,p,GAMES.imposter.rewards.win,'imposter-win');
       this.engine.delete(session);
-      const text = `?? ?????: ${eliminated?userLabel(eliminated):'?? ???'}\n??????? ???: ${userLabel(s.imposter)}\n\n${impCaught?'?? ???????? ?????!':'?? ??????? ???!'}`;
+      const text = `لا أحد??: ${eliminated?userLabel(eliminated):'لا أحد'}\nالمحتال كان: ${userLabel(s.imposter)}\n\n${impCaught?'🎉 اللاعبون فازوا!':'😈 المحتال فاز!'}`;
       await this.editSessionMessage(session, endPayload(session,text)).catch(()=>{});
       return;
     }
     this.engine.put(session);
-    const text = `?? ?????: ${eliminated?userLabel(eliminated):'?? ???'} ? ?????? ??????.\n???????: ${s.alive.map(userLabel).join(', ')}`;
+    const text = `لا أحد??: ${eliminated?userLabel(eliminated):'لا أحد'} — اللعبة مستمرة.\nالباقون: ${s.alive.map(userLabel).join(', ')}`;
     await this.editSessionMessage(session, { content:text, ...this.imposterRender(session), allowedMentions:{parse:[]} }).catch(()=>{});
   }
 
@@ -909,12 +942,12 @@ class Games {
       for(const p of session.players) this.engine.markPlayed(session,p,winners.includes(p)?'win':'loss');
       for(const p of winners) await this.engine.rewardOnce(session,p,GAMES.spy.rewards.win,'spy-win');
       this.engine.delete(session);
-      const text=`?? ?????: ${eliminated?userLabel(eliminated):'?? ???'}\n??????? ???: ${userLabel(s.spy)}\n??????: **${s.word}**\n\n${spyCaught?'?? ???????? ?????!':'?? ??????? ???!'}`;
+      const text=`لا أحد??: ${eliminated?userLabel(eliminated):'لا أحد'}\nالجاسوس كان: ${userLabel(s.spy)}\nالكلمة: **${s.word}**\n\n${spyCaught?'🎉 اللاعبون فازوا!':'😈 المحتال فاز!'}`;
       await this.editSessionMessage(session,endPayload(session,text)).catch(()=>{});
       return;
     }
     this.engine.put(session);
-    const text=`?? ?????: ${eliminated?userLabel(eliminated):'?? ???'} ? ?????? ??????.\n???????: ${s.alive.map(userLabel).join(', ')}`;
+    const text=`لا أحد??: ${eliminated?userLabel(eliminated):'لا أحد'} — اللعبة مستمرة.\nالباقون: ${s.alive.map(userLabel).join(', ')}`;
     await this.editSessionMessage(session,{ content:text, ...this.spyRender(session), allowedMentions:{parse:[]} }).catch(()=>{});
   }
 
@@ -1075,15 +1108,15 @@ class Games {
     await message.channel.send({content:`🏁 نتائج الفعالية:\n${lines}`});
   }
   async handleSingle(interaction, session, extra){
-    if(interaction.user.id!==session.players[0]) return interaction.reply({content:'??? ?????? ????? ???? ???? ???.', flags:EPH});
+    if(interaction.user.id!==session.players[0]) return interaction.reply({content:'?لا أحد?لا أحد? ??.', flags:EPH});
     let correct=false;
-    if(session.state.kind==='tf'){ correct = (String(extra[0])==='true') === Boolean(session.state.answer); }
-    else { const idx=Number(extra[0]); const choice=session.state.choices[idx]; correct = norm(choice) === norm(session.state.answer); }
+    if(session.state.kind==='tf'){ if(!['true','false'].includes(extra[0])) return interaction.reply({content:'?لا أحد ?.', flags:EPH}); correct = (String(extra[0])==='true') === Boolean(session.state.answer); }
+    else { const idx=Number(extra[0]); const choice=session.state.choices?.[idx]; if(choice===undefined) return interaction.reply({content:'?لا أحد ?.', flags:EPH}); correct = norm(choice) === norm(session.state.answer); }
     session.status='ended';
     this.engine.markPlayed(session, session.players[0], correct?'win':'loss');
     let text;
-    if(correct){ const r=await this.engine.rewardOnce(session, session.players[0], rewardFor(session.game, session.state.difficulty), `${session.game}-win`); text=`? ????! ???????: **${session.state.answer}**${r.granted?` (+${r.granted} coins)`:''}`; }
-    else { text=`? ???. ??????? ???????: **${session.state.answer}**.`; }
+    if(correct){ const r=await this.engine.rewardOnce(session, session.players[0], rewardFor(session.game, session.state.difficulty), `${session.game}-win`); text=`? ?! ?: **${session.state.answer}**${r.granted?` (+${r.granted} coins)`:''}`; }
+    else { text=`? . ??لا أحد?: **${session.state.answer}**.`; }
     this.engine.delete(session);
     return interaction.update(endPayload(session,text));
   }
@@ -1103,8 +1136,8 @@ class Games {
         this.engine.markPlayed(session, session.players[0], 'win');
         const r = await this.engine.rewardOnce(session, session.players[0], rewardFor(session.game, session.state.difficulty), `${session.game}-win`);
         this.engine.delete(session);
-        await message.reply({ content:`? ????? ?????! **${answer}**${r.granted?` (+${r.granted} coins)`:''}`, allowedMentions:{parse:[]} }).catch(()=>{});
-        await this.editSessionMessage(session, endPayload(session, `${userLabel(session.players[0])} ???? ??: **${answer}**${r.granted?` (+${r.granted} coins)`:''}`)).catch(()=>{});
+        await message.reply({ content:`? لا أحد??! **${answer}**${r.granted?` (+${r.granted} coins)`:''}`, allowedMentions:{parse:[]} }).catch(()=>{});
+        await this.editSessionMessage(session, endPayload(session, `${userLabel(session.players[0])} ? ??: **${answer}**${r.granted?` (+${r.granted} coins)`:''}`)).catch(()=>{});
         return true;
       }
       // gnum group - allow typing number
@@ -1112,7 +1145,8 @@ class Games {
         if (!session.players.includes(message.author.id)) continue;
         const turnUser = session.players[session.state.turn % session.players.length];
         if (message.author.id !== turnUser) continue;
-        const guess = Number(String(message.content||'').trim());
+        const typed = norm(message.content);
+        const guess = /^\d+$/.test(typed) ? Number(typed) : NaN;
         if (!Number.isInteger(guess) || guess < 1 || guess > session.state.max) continue;
         session.state.attempts[turnUser] = (session.state.attempts[turnUser] || 0) + 1;
         if (guess === session.state.secret) {
@@ -1120,11 +1154,11 @@ class Games {
           for (const pl of session.players) this.engine.markPlayed(session, pl, pl===turnUser?'win':'loss');
           const r = await this.engine.rewardOnce(session, turnUser, GAMES.gnum.rewards.win, 'gnum-win');
           this.engine.delete(session);
-          await message.reply({content:`? ${userLabel(turnUser)} ???? ????? ??????! ????? ??? **${session.state.secret}**.${r.granted?` +${r.granted} coins.`:''}`, allowedMentions:{parse:[]} }).catch(()=>{});
-          await this.editSessionMessage(session, endPayload(session, `${userLabel(turnUser)} ???! ?????: **${session.state.secret}**`)).catch(()=>{});
+          await message.reply({content:`? ${userLabel(turnUser)} ??لا أحدلا أحد! لا أحد **${session.state.secret}**.${r.granted?` +${r.granted} coins.`:''}`, allowedMentions:{parse:[]} }).catch(()=>{});
+          await this.editSessionMessage(session, endPayload(session, `${userLabel(turnUser)} ! ??: **${session.state.secret}**`)).catch(()=>{});
           return true;
         }
-        session.state.lastHint = guess < session.state.secret ? `???? ?? ${guess}` : `???? ?? ${guess}`;
+        session.state.lastHint = guess < session.state.secret ? `? ?? ${guess}` : `? ?? ${guess}`;
         session.state.turn = (session.state.turn + 1) % session.players.length;
         this.engine.put(session);
         await message.reply({content:`${session.state.lastHint}`, allowedMentions:{parse:[]} }).catch(()=>{});
@@ -1140,15 +1174,23 @@ class Games {
         if (!/^[a-z]{5}$/.test(guess)) continue;
         session.state.tries[turnUser] = (session.state.tries[turnUser]||0)+1;
         const ans = String(session.state.answer).toLowerCase();
-        let hint='';
-        for(let i=0;i<5;i++){ if(guess[i]===ans[i]) hint+='??'; else if(ans.includes(guess[i])) hint+='??'; else hint+='?'; }
+        const hint = woodleHint(guess, ans);
         if (guess === ans) {
           session.status='ended';
           for(const p of session.players) this.engine.markPlayed(session,p,p===turnUser?'win':'loss');
           const r = await this.engine.rewardOnce(session, turnUser, GAMES.woodle.rewards.win, 'woodle-win');
           this.engine.delete(session);
-          await message.reply({content:`${hint}\n? ${userLabel(turnUser)} ???? ??????! **${ans}**${r.granted?` (+${r.granted} coins)`:''}`, allowedMentions:{parse:[]} }).catch(()=>{});
-          await this.editSessionMessage(session, endPayload(session, `${userLabel(turnUser)} ???! ??????: **${ans}**`)).catch(()=>{});
+          await message.reply({content:`${hint}\n? ${userLabel(turnUser)} ??لا أحد! **${ans}**${r.granted?` (+${r.granted} coins)`:''}`, allowedMentions:{parse:[]} }).catch(()=>{});
+          await this.editSessionMessage(session, endPayload(session, `${userLabel(turnUser)} ! : **${ans}**`)).catch(()=>{});
+          return true;
+        }
+        if (session.players.every(p=>(session.state.tries[p]||0) >= session.state.maxTries)) {
+          session.status='ended';
+          for(const p of session.players) this.engine.markPlayed(session,p,'loss');
+          this.engine.delete(session);
+          const over = `انتهت المحاولات. الكلمة كانت: **${ans}**`;
+          await message.reply({content:`${hint}\n${over}`, allowedMentions:{parse:[]} }).catch(()=>{});
+          await this.editSessionMessage(session, endPayload(session, over)).catch(()=>{});
           return true;
         }
         session.state.lastHint = `${guess.toUpperCase()}  ${hint}`;
