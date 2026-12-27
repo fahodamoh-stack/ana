@@ -872,30 +872,30 @@ class Games {
       for(const p of session.players) this.engine.markPlayed(session,p,winnerTeam.includes(p)?'win':'loss');
       for(const p of winnerTeam) await this.engine.rewardOnce(session,p,GAMES.imposter.rewards.win,'imposter-win');
       this.engine.delete(session);
-      const text = `لا أحد??: ${eliminated?userLabel(eliminated):'لا أحد'}\nالمحتال كان: ${userLabel(s.imposter)}\n\n${impCaught?'🎉 اللاعبون فازوا!':'😈 المحتال فاز!'}`;
+      const text = `تم إقصاء: ${eliminated?userLabel(eliminated):'لا أحد'}\nالإمبوستر كان: ${userLabel(s.imposter)}\n\n${impCaught?'🎉 الطاقم فاز!':'😈 الإمبوستر فاز!'}`;
       await this.editSessionMessage(session, endPayload(session,text)).catch(()=>{});
       return;
     }
     this.engine.put(session);
-    const text = `لا أحد??: ${eliminated?userLabel(eliminated):'لا أحد'} — اللعبة مستمرة.\nالباقون: ${s.alive.map(userLabel).join(', ')}`;
+    const text = `تم إقصاء: ${eliminated?userLabel(eliminated):'لا أحد'} — لم يتم كشف الإمبوستر بعد.\nاللاعبون الباقون: ${s.alive.map(userLabel).join(', ')}`;
     await this.editSessionMessage(session, { content:text, ...this.imposterRender(session), allowedMentions:{parse:[]} }).catch(()=>{});
   }
 
   spyRender(session){
     const s=session.state;
-    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('🕵️ الجاسوس').setDescription(`اللاعبون: ${s.alive.map(userLabel).join(', ')}\n\nكل لاعب يضغط "كلمتي" ليشوف الكلمة سراً (الجاسوس لن يرى الكلمة).\nبعدها ناقشوا وصوتوا.`);
+    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('🕵️ لعبة الجاسوس').setDescription(`اللاعبون: ${s.alive.map(userLabel).join(', ')}\n\nاضغط "سؤالي" لترى موقعك سراً (الجاسوس يرى أنه جاسوس).\nعندما تكونون جاهزين ابدأوا التصويت.`);
     const row=new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(mkId('spy',session.sessionId,'myq','x')).setLabel('كلمتي').setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(mkId('spy',session.sessionId,'myq','x')).setLabel('سؤالي').setStyle(ButtonStyle.Primary),
       new ButtonBuilder().setCustomId(mkId('spy',session.sessionId,'revealvote','x')).setLabel('بدء التصويت').setStyle(ButtonStyle.Danger),
     );
     return {embeds:[embed], components:[row]};
   }
   spyVoteRender(session){
     const s=session.state;
-    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('🕵️ التصويت - الجاسوس');
+    const embed=new EmbedBuilder().setColor(0x2b2d31).setTitle('🕵️ التصويت - لعبة الجاسوس');
     const rows=[]; let row=new ActionRowBuilder();
     const list = s.alive.map((u,i)=>`${i+1}. ${userLabel(u)}`).join('\n');
-    embed.setDescription(`صوتوا على الجاسوس:\n${list}`);
+    embed.setDescription(`صوّتوا على الجاسوس:\n${list}`);
     s.alive.forEach((uid, idx)=>{
       if(row.components.length>=5){ rows.push(row); row=new ActionRowBuilder(); }
       row.addComponents(new ButtonBuilder().setCustomId(mkId('spy',session.sessionId,'vote',String(idx))).setLabel(`صوت ${idx+1}`).setStyle(ButtonStyle.Secondary));
@@ -1108,15 +1108,15 @@ class Games {
     await message.channel.send({content:`🏁 نتائج الفعالية:\n${lines}`});
   }
   async handleSingle(interaction, session, extra){
-    if(interaction.user.id!==session.players[0]) return interaction.reply({content:'?لا أحد?لا أحد? ??.', flags:EPH});
+    if(interaction.user.id!==session.players[0]) return interaction.reply({content:'هذه اللعبة ليست لك.', flags:EPH});
     let correct=false;
-    if(session.state.kind==='tf'){ if(!['true','false'].includes(extra[0])) return interaction.reply({content:'?لا أحد ?.', flags:EPH}); correct = (String(extra[0])==='true') === Boolean(session.state.answer); }
-    else { const idx=Number(extra[0]); const choice=session.state.choices?.[idx]; if(choice===undefined) return interaction.reply({content:'?لا أحد ?.', flags:EPH}); correct = norm(choice) === norm(session.state.answer); }
+    if(session.state.kind==='tf'){ if(!['true','false'].includes(extra[0])) return interaction.reply({content:'اختيار غير صالح.', flags:EPH}); correct = (String(extra[0])==='true') === Boolean(session.state.answer); }
+    else { const idx=Number(extra[0]); const choice=session.state.choices?.[idx]; if(choice===undefined) return interaction.reply({content:'اختيار غير صالح.', flags:EPH}); correct = norm(choice) === norm(session.state.answer); }
     session.status='ended';
     this.engine.markPlayed(session, session.players[0], correct?'win':'loss');
     let text;
-    if(correct){ const r=await this.engine.rewardOnce(session, session.players[0], rewardFor(session.game, session.state.difficulty), `${session.game}-win`); text=`? ?! ?: **${session.state.answer}**${r.granted?` (+${r.granted} coins)`:''}`; }
-    else { text=`? . ??لا أحد?: **${session.state.answer}**.`; }
+    if(correct){ const r=await this.engine.rewardOnce(session, session.players[0], rewardFor(session.game, session.state.difficulty), `${session.game}-win`); text=`✅ صحيح! الإجابة: **${session.state.answer}**${r.granted?` (+${r.granted} coins)`:''}`; }
+    else { text=`❌ خطأ. الإجابة الصحيحة: **${session.state.answer}**.`; }
     this.engine.delete(session);
     return interaction.update(endPayload(session,text));
   }
